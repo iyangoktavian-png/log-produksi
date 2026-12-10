@@ -21,12 +21,29 @@ language sql
 stable
 security definer
 set search_path = public
-as $$
+as $
   select exists (
     select 1 from public.profiles
     where id = auth.uid() and role = 'ADMIN' and active = true
   );
-$$;
+$;
+
+-- ADMIN dan KA_SPPG boleh membuat akun melalui Edge Function.
+-- Fungsi ini hanya pemeriksaan izin; tidak membuat akun secara langsung.
+create or replace function public.berkala_can_create_accounts()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid()
+      and role in ('ADMIN', 'KA_SPPG')
+      and active = true
+  );
+$;
 
 alter table public.profiles enable row level security;
 
@@ -197,7 +214,8 @@ on public.team_members for delete to authenticated
 using (public.berkala_is_admin());
 
 -- Pembuatan akun baru harus dilakukan melalui Supabase Auth Admin API
--- di server/Edge Function yang memverifikasi sesi admin.
+-- di server/Edge Function yang memverifikasi sesi dan memanggil
+-- berkala_can_create_accounts(). Hanya ADMIN dan KA_SPPG yang diizinkan.
 -- Jangan panggil Auth Admin API dari browser dan jangan simpan service_role key
 -- di aplikasi. Setelah akun dibuat, trigger di atas membuat profil default
--- dengan role petugas. Admin kemudian dapat memasukkan user ke team_members.
+-- dengan role ASLAP. Penetapan role selain ASLAP tetap kewenangan ADMIN.
