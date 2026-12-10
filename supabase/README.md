@@ -26,8 +26,14 @@ Repository ini adalah aplikasi PWA satu-instansi. Model penjualan yang dipilih:
 ## Status pekerjaan
 Ini adalah **fondasi database/auth**, belum merupakan fitur login yang selesai di UI. Aplikasi saat ini masih menyimpan catatan produksi di IndexedDB lokal. Sebelum login dinyatakan siap, perlu integrasi Supabase Auth pada `index.html`, migrasi data yang aman, fungsi admin untuk undangan/pengelolaan akun, dan pengujian RLS pada seluruh tabel produksi.
 
-## Peran awal
-`admin`, `kepala_sppg`, `ahli_gizi`, `akuntan`, `kepala_dapur`, `petugas`, `relawan`.
+## Lima jenis akun resmi
+- `ADMIN`: mengelola akun, kelompok, dan pengaturan instansi.
+- `ASLAP`: asisten lapangan.
+- `KA_SPPG`: kepala SPPG.
+- `AG`: ahli gizi.
+- `AK`: akuntan.
+
+Akun baru mendapat peran awal `ASLAP`. Admin dapat menetapkan peran lain melalui proses pengelolaan akun yang aman. Tidak ada jenis akun relawan atau petugas tambahan di luar lima peran tersebut.
 
 Hak akses rinci harus ditegakkan di server/database, bukan hanya dengan menyembunyikan tombol di browser.
 
