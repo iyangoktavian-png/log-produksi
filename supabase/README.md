@@ -20,17 +20,19 @@ Repository ini adalah aplikasi PWA satu-instansi. Model penjualan yang dipilih:
 ## Langkah pemasangan per pelanggan
 1. Buat project Supabase baru atas nama pelanggan.
 2. Jalankan seluruh `supabase/schema.sql` di SQL Editor project tersebut.
-3. Aktifkan Auth email/password, verifikasi email, dan batasi sign-up publik.
-4. Buat akun admin pertama melalui Supabase Auth.
-5. Ambil UUID akun admin dari Authentication > Users, lalu jalankan perintah UPDATE admin yang dikomentari di SQL.
-6. Salin `berkala-config.example.js` menjadi `berkala-config.js`, lalu isi URL dan anon/publishable key project pelanggan. Jangan pernah memasukkan service-role key.
-7. Set secret Edge Function `SUPABASE_URL`, `SUPABASE_ANON_KEY`, dan `SUPABASE_SERVICE_ROLE_KEY` pada project Supabase pelanggan. Service-role key hanya disimpan sebagai secret server.
-8. Deploy Edge Function dengan `supabase functions deploy create-account`.
+3. Di Authentication > Providers, aktifkan Email. Nonaktifkan public sign-ups agar pengguna tidak dapat mendaftar sendiri.
+4. Di Authentication > Users, buat pengguna pertama secara manual melalui Dashboard. Tetapkan password awal yang kuat.
+5. Salin UUID pengguna pertama. Di SQL Editor jalankan `update public.profiles set role = 'ADMIN' where id = 'UUID-AKUN-ADMIN';` dengan UUID yang benar.
+6. Salin `berkala-config.example.js` menjadi `berkala-config.js`, lalu isi URL dan anon/publishable key project pelanggan. File ini tidak boleh di-commit ke GitHub.
+7. Pasang Supabase CLI pada komputer pengelola dan login ke project pelanggan. Simpan URL, anon key, dan service-role key sebagai secrets Edge Function. Contoh: `supabase secrets set --project-ref REF_PROJECT SUPABASE_URL=https://PROJECT.supabase.co SUPABASE_ANON_KEY=ANON_KEY SUPABASE_SERVICE_ROLE_KEY=SERVICE_ROLE_KEY ALLOWED_ORIGIN=https://DOMAIN-APLIKASI`.
+8. Deploy Edge Function: `supabase functions deploy create-account --project-ref REF_PROJECT`.
 9. Deploy salinan aplikasi ke hosting milik pelanggan. Pastikan `akun.html` dan `berkala-config.js` ikut terpasang.
 10. Uji login ADMIN, KA SPPG, dan akun lain; pastikan hanya ADMIN/KA SPPG dapat membuat akun, KA SPPG hanya dapat membuat ASLAP, dan akun lain ditolak.
 
+Jangan kirim service-role key melalui chat, email biasa, atau memasukkannya ke file frontend. Jalankan perintah secrets pada komputer pengelola yang tepercaya.
+
 ## Status pekerjaan
-Panel pembuatan akun kini tersedia di `akun.html` dan dapat dibuka dari Pengaturan. Ini bukan login penuh untuk seluruh aplikasi: halaman pencatatan utama masih menyimpan laporan di IndexedDB lokal. Integrasi sesi login ke seluruh aplikasi, migrasi data lokal ke Supabase, pengelolaan tim melalui UI, serta pengujian RLS semua tabel produksi masih merupakan pekerjaan lanjutan.
+Panel pembuatan akun kini tersedia di `akun.html` dan dapat dibuka dari Pengaturan. Skema SQL juga menutup perubahan profil langsung dari browser; perubahan role/status hanya dilakukan oleh proses server tepercaya. Ini bukan login penuh untuk seluruh aplikasi: halaman pencatatan utama masih menyimpan laporan di IndexedDB lokal. Integrasi sesi login ke seluruh aplikasi, migrasi data lokal ke Supabase, pengelolaan tim melalui UI, serta pengujian RLS semua tabel produksi masih merupakan pekerjaan lanjutan.
 
 ## Lima jenis akun resmi
 - `ADMIN`: mengelola akun, kelompok, dan pengaturan instansi; dapat membuat akun.
