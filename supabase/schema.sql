@@ -21,12 +21,12 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $function$
   select exists (
     select 1 from public.profiles
     where id = auth.uid() and role = 'ADMIN' and active = true
   );
-$;
+$function$;
 
 -- ADMIN dan KA_SPPG boleh membuat akun melalui Edge Function.
 -- Fungsi ini hanya pemeriksaan izin; tidak membuat akun secara langsung.
@@ -36,14 +36,14 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $function$
   select exists (
     select 1 from public.profiles
     where id = auth.uid()
       and role in ('ADMIN', 'KA_SPPG')
       and active = true
   );
-$;
+$function$;
 
 alter table public.profiles enable row level security;
 
@@ -52,16 +52,12 @@ create policy "profile_read_self_or_admin"
 on public.profiles for select to authenticated
 using (id = auth.uid() or public.berkala_is_admin());
 
+-- Profil hanya dapat dibaca oleh pemiliknya atau ADMIN.
+-- Perubahan role/status profil dilakukan melalui server tepercaya,
+-- bukan langsung dari browser atau akun pengguna biasa.
 drop policy if exists "profile_update_self_or_admin" on public.profiles;
-create policy "profile_update_self_or_admin"
-on public.profiles for update to authenticated
-using (id = auth.uid() or public.berkala_is_admin())
-with check (
-  public.berkala_is_admin()
-  or (id = auth.uid() and role = (select p.role from public.profiles p where p.id = auth.uid()))
-);
 
--- Buat profil otomatis saat akun Auth dibuat. Role awal selalu petugas.
+-- Buat profil otomatis saat akun Auth dibuat. Role awal selalu ASLAP.
 create or replace function public.berkala_create_profile()
 returns trigger
 language plpgsql
