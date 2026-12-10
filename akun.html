@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1D6A48">
+<title>Kelola Akun — BERKALA</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#14231b;background:#f1f5f2}
+*{box-sizing:border-box}body{margin:0;padding:24px 14px}.wrap{max-width:560px;margin:auto}
+header{margin:10px 0 22px}header small{color:#1d6a48;font-weight:800;letter-spacing:.1em}h1{font-size:26px;margin:4px 0}p{line-height:1.5;color:#5a6b61}
+.card{background:white;border:1px solid #d2ddd6;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 8px 24px #14231b0a}
+label{display:block;font-size:13px;font-weight:700;margin:13px 0 6px;color:#46584d}
+input,select{width:100%;min-height:46px;border:1px solid #cbd8cf;border-radius:10px;padding:10px 12px;font:inherit;background:#fff;color:#14231b}
+button{border:0;border-radius:11px;min-height:46px;padding:10px 16px;font:inherit;font-weight:750;cursor:pointer}
+.primary{background:#1d6a48;color:#fff;width:100%;margin-top:16px}.secondary{background:#e8efeA;color:#1d6a48}
+.muted{font-size:13px;color:#68796e}.hidden{display:none!important}
+.status{padding:12px;border-radius:10px;background:#e8efeA;margin:12px 0;font-size:14px;white-space:pre-wrap}
+.status.error{background:#f8e2e0;color:#8f2929}.status.ok{background:#daede2;color:#165b3c}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.role{display:inline-block;background:#daede2;color:#165b3c;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:800}
+.note{border-left:3px solid #d5a33e;padding:9px 12px;background:#fbf4e5;border-radius:0 9px 9px 0;font-size:13px;color:#634b20}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="berkala-config.js"></script>
+</head>
+<body>
+<div class="wrap">
+<header><small>BERKALA · PANEL INSTANSI</small><h1>Kelola Akun</h1><p>Masuk menggunakan akun ADMIN atau KA SPPG untuk membuat akun anggota.</p></header>
+<section class="card" id="loginCard">
+<h2>Login pengelola</h2>
+<form id="loginForm">
+<label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="username" required>
+<label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
+<button class="primary" type="submit">Masuk</button>
+</form></section>
+<section class="card hidden" id="panel">
+<div class="top"><div><b id="who"></b><div class="muted" id="whoEmail"></div></div><span class="role" id="whoRole"></span></div>
+<div class="status" id="status" role="status" aria-live="polite">Sesi aktif.</div>
+<h2>Buat akun anggota</h2>
+<form id="createForm">
+<label for="fullName">Nama lengkap</label><input id="fullName" maxlength="100" autocomplete="name" required>
+<label for="newEmail">Email akun</label><input id="newEmail" type="email" maxlength="254" autocomplete="off" required>
+<label for="newPassword">Password awal</label><input id="newPassword" type="password" minlength="10" maxlength="72" autocomplete="new-password" required>
+<div id="roleWrap">
+<label for="newRole">Jabatan akun</label>
+<select id="newRole">
+<option value="ASLAP">ASLAP — Asisten Lapangan</option>
+<option value="KA_SPPG">KA SPPG — Kepala SPPG</option>
+<option value="AG">AG — Ahli Gizi</option>
+<option value="AK">AK — Akuntan</option>
+<option value="ADMIN">ADMIN — Administrator</option>
+</select></div>
+<div class="note" id="kaNote">Sebagai KA SPPG, akun yang dibuat otomatis mendapat jabatan ASLAP. Penetapan jabatan lain hanya dapat dilakukan ADMIN.</div>
+<button class="primary" id="createButton" type="submit">Buat akun</button>
+</form>
+<div class="top" style="margin-top:20px"><span class="muted">Gunakan password awal yang kuat dan sampaikan kepada pemilik akun secara aman.</span><button class="secondary" id="logoutButton" type="button">Keluar</button></div>
+</section>
+<p class="muted">Keamanan: password diproses oleh Supabase Auth. Kunci service-role hanya berada di server Edge Function dan tidak dikirim ke halaman ini.</p>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cfg = window.BERKALA_CONFIG;
+  let supabase = null, currentRole = null;
+  function status(message, kind="") {
+    const el=$("status"); el.textContent=message; el.className="status"+(kind?" "+kind:"");
+  }
+  function showError(err) { status(err?.message || "Terjadi kesalahan.", "error"); }
+  function setBusy(button,busy,label) { button.disabled=busy; button.textContent=busy?"Memproses…":label; }
+  function roleLabel(role) {
+    return ({ADMIN:"ADMIN · Administrator",KA_SPPG:"KA SPPG · Kepala SPPG",ASLAP:"ASLAP · Asisten Lapangan",AG:"AG · Ahli Gizi",AK:"AK · Akuntan"})[role] || role;
+  }
+  async function openPanel(session) {
+    const {data,error}=await supabase.from("profiles").select("full_name,role,active").eq("id",session.user.id).single();
+    if(error) throw error;
+    if(!data.active || !["ADMIN","KA_SPPG"].includes(data.role)) {
+      await supabase.auth.signOut();
+      throw new Error("Akun ini tidak memiliki izin membuat akun. Hubungi ADMIN instansi.");
+    }
+    currentRole=data.role;
+    $("loginCard").classList.add("hidden");
+    $("panel").classList.remove("hidden");
+    $("who").textContent=data.full_name || "Pengelola";
+    $("whoEmail").textContent=session.user.email || "";
+    $("whoRole").textContent=roleLabel(data.role);
+    $("roleWrap").classList.toggle("hidden",data.role!=="ADMIN");
+    $("kaNote").classList.toggle("hidden",data.role!=="KA_SPPG");
+    if(data.role==="KA_SPPG") $("newRole").value="ASLAP";
+    status("Login berhasil. Anda dapat membuat akun anggota.", "ok");
+  }
+  async function init() {
+    if(!cfg?.supabaseUrl || !cfg?.supabaseAnonKey || !window.supabase?.createClient) {
+      $("loginCard").innerHTML="<h2>Konfigurasi belum tersedia</h2><p>Salin berkala-config.example.js menjadi berkala-config.js, lalu isi URL dan anon/publishable key project Supabase milik instansi ini.</p>";
+      return;
+    }
+    supabase=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+    const {data,error}=await supabase.auth.getSession();
+    if(error) throw error;
+    if(data.session) await openPanel(data.session);
+  }
+  $("loginForm").addEventListener("submit",async e=>{
+    e.preventDefault(); const button=e.submitter; setBusy(button,true,"Masuk");
+    try {
+      const {data,error}=await supabase.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});
+      if(error) throw error; await openPanel(data.session);
+    } catch(err) { $("loginCard").insertAdjacentHTML("beforeend",""); const msg=err.message||"Login gagal."; alert(msg); }
+    finally { setBusy(button,false,"Masuk"); }
+  });
+  $("createForm").addEventListener("submit",async e=>{
+    e.preventDefault(); const button=$("createButton"); setBusy(button,true,"Buat akun");
+    try {
+      const payload={
+        full_name:$("fullName").value.trim(),
+        email:$("newEmail").value.trim(),
+        password:$("newPassword").value,
+        role:currentRole==="ADMIN"?$("newRole").value:"ASLAP"
+      };
+      const {data,error}=await supabase.functions.invoke("create-account",{body:payload});
+      if(error) throw error;
+      if(data?.error) throw new Error(data.error);
+      status("Akun berhasil dibuat.\nNama: "+data.user.full_name+"\nEmail: "+data.user.email+"\nJabatan: "+roleLabel(data.user.role)+"\nSimpan dan sampaikan password awal secara aman.", "ok");
+      $("createForm").reset(); if(currentRole==="KA_SPPG") $("newRole").value="ASLAP";
+    } catch(err) { showError(err); }
+    finally { setBusy(button,false,"Buat akun"); }
+  });
+  $("logoutButton").addEventListener("click",async()=>{
+    await supabase.auth.signOut(); currentRole=null;
+    $("panel").classList.add("hidden"); $("loginCard").classList.remove("hidden");
+    $("loginPassword").value="";
+  });
+  init().catch(showError);
+})();
+</script>
+</body></html>
