@@ -27,13 +27,13 @@ Repository ini adalah aplikasi PWA satu-instansi. Model penjualan yang dipilih:
 Ini adalah **fondasi database/auth**, belum merupakan fitur login yang selesai di UI. Aplikasi saat ini masih menyimpan catatan produksi di IndexedDB lokal. Sebelum login dinyatakan siap, perlu integrasi Supabase Auth pada `index.html`, migrasi data yang aman, fungsi admin untuk undangan/pengelolaan akun, dan pengujian RLS pada seluruh tabel produksi.
 
 ## Lima jenis akun resmi
-- `ADMIN`: mengelola akun, kelompok, dan pengaturan instansi.
+- `ADMIN`: mengelola akun, kelompok, dan pengaturan instansi; dapat membuat akun.
 - `ASLAP`: asisten lapangan.
-- `KA_SPPG`: kepala SPPG.
+- `KA_SPPG`: kepala SPPG; juga dapat membuat akun anggota.
 - `AG`: ahli gizi.
 - `AK`: akuntan.
 
-Akun baru mendapat peran awal `ASLAP`. Admin dapat menetapkan peran lain melalui proses pengelolaan akun yang aman. Tidak ada jenis akun relawan atau petugas tambahan di luar lima peran tersebut.
+Akun baru mendapat peran awal `ASLAP`. ADMIN dapat menetapkan peran lain melalui proses pengelolaan akun yang aman. KA_SPPG boleh membuat akun, tetapi tidak otomatis mendapat kewenangan mengubah jabatan/peran akun. Tidak ada jenis akun relawan atau petugas tambahan di luar lima peran tersebut.
 
 Hak akses rinci harus ditegakkan di server/database, bukan hanya dengan menyembunyikan tombol di browser.
 
@@ -47,6 +47,6 @@ Skema juga menambahkan:
 Contoh kelompok: Dapur, Persiapan, Pengolahan, Pemorsian/Pengemasan, Distribusi, dan Administrasi. Nama kelompok dapat dibuat sesuai kebutuhan tiap instansi.
 
 ## Pembuatan akun anggota
-Akun anggota tidak dibuat dengan menyimpan password sendiri di tabel aplikasi. Integrasi UI harus memanggil Supabase Auth melalui fungsi server/Edge Function yang memeriksa sesi Admin. Fungsi server membuat akun dengan Auth Admin API, lalu trigger database membuat profil dengan role awal `petugas`. Admin dapat mengubah peran sesuai kewenangan dan memasukkan anggota ke tim. Service-role key hanya boleh berada di server/Edge Function, tidak pernah di browser atau APK.
+Akun anggota tidak dibuat dengan menyimpan password sendiri di tabel aplikasi. Integrasi UI harus memanggil Supabase Auth melalui fungsi server/Edge Function yang memeriksa sesi pemanggil dengan `berkala_can_create_accounts()`. Hanya `ADMIN` dan `KA_SPPG` aktif yang boleh membuat akun. Fungsi server membuat akun dengan Auth Admin API, lalu trigger database membuat profil dengan role awal `ASLAP`. Perubahan role tetap kewenangan `ADMIN`. Jangan pernah menerima role dari input pengguna tanpa validasi server. Service-role key hanya boleh berada di server/Edge Function, tidak pernah di browser atau APK.
 
 Catatan: skema tim ini adalah lapisan database awal. Fitur layar Admin untuk membuat tim, mengundang anggota, mengubah peran, dan mengatur hak akses belum dipasang pada aplikasi.
