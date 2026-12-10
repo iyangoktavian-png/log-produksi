@@ -30,3 +30,17 @@ Ini adalah **fondasi database/auth**, belum merupakan fitur login yang selesai d
 `admin`, `kepala_sppg`, `ahli_gizi`, `akuntan`, `kepala_dapur`, `petugas`, `relawan`.
 
 Hak akses rinci harus ditegakkan di server/database, bukan hanya dengan menyembunyikan tombol di browser.
+
+
+## Manajemen tim
+Skema juga menambahkan:
+- `teams`: kelompok kerja yang dibuat Admin instansi.
+- `team_members`: daftar anggota dan penanda pemimpin tim (`leader`) atau anggota (`member`).
+- Kebijakan RLS: anggota hanya dapat membaca keanggotaan dirinya; Admin instansi mengelola tim dan keanggotaannya.
+
+Contoh kelompok: Dapur, Persiapan, Pengolahan, Pemorsian/Pengemasan, Distribusi, dan Administrasi. Nama kelompok dapat dibuat sesuai kebutuhan tiap instansi.
+
+## Pembuatan akun anggota
+Akun anggota tidak dibuat dengan menyimpan password sendiri di tabel aplikasi. Integrasi UI harus memanggil Supabase Auth melalui fungsi server/Edge Function yang memeriksa sesi Admin. Fungsi server membuat akun dengan Auth Admin API, lalu trigger database membuat profil dengan role awal `petugas`. Admin dapat mengubah peran sesuai kewenangan dan memasukkan anggota ke tim. Service-role key hanya boleh berada di server/Edge Function, tidak pernah di browser atau APK.
+
+Catatan: skema tim ini adalah lapisan database awal. Fitur layar Admin untuk membuat tim, mengundang anggota, mengubah peran, dan mengatur hak akses belum dipasang pada aplikasi.
