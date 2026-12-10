@@ -12,7 +12,10 @@ Repository ini adalah aplikasi PWA satu-instansi. Model penjualan yang dipilih:
 
 ## Berkas fondasi
 - `supabase/schema.sql`: profil, peran, audit log, dan kebijakan RLS awal.
-- `supabase/config.example.js`: contoh konfigurasi publik untuk frontend (isi saat deployment, jangan masukkan rahasia).
+- `berkala-config.example.js`: contoh konfigurasi publik untuk frontend.
+- `akun.html`: panel login dan pembuatan akun.
+- `supabase/functions/create-account/index.ts`: Edge Function yang memeriksa peran sebelum membuat akun menggunakan Auth Admin API.
+- `supabase/config.toml`: mewajibkan JWT pada Edge Function.
 
 ## Langkah pemasangan per pelanggan
 1. Buat project Supabase baru atas nama pelanggan.
@@ -20,11 +23,14 @@ Repository ini adalah aplikasi PWA satu-instansi. Model penjualan yang dipilih:
 3. Aktifkan Auth email/password, verifikasi email, dan batasi sign-up publik.
 4. Buat akun admin pertama melalui Supabase Auth.
 5. Ambil UUID akun admin dari Authentication > Users, lalu jalankan perintah UPDATE admin yang dikomentari di SQL.
-6. Deploy salinan aplikasi ke hosting milik pelanggan dengan URL dan anon key project pelanggan.
-7. Uji dua akun berbeda dan pastikan tidak dapat membaca data satu sama lain.
+6. Salin `berkala-config.example.js` menjadi `berkala-config.js`, lalu isi URL dan anon/publishable key project pelanggan. Jangan pernah memasukkan service-role key.
+7. Set secret Edge Function `SUPABASE_URL`, `SUPABASE_ANON_KEY`, dan `SUPABASE_SERVICE_ROLE_KEY` pada project Supabase pelanggan. Service-role key hanya disimpan sebagai secret server.
+8. Deploy Edge Function dengan `supabase functions deploy create-account`.
+9. Deploy salinan aplikasi ke hosting milik pelanggan. Pastikan `akun.html` dan `berkala-config.js` ikut terpasang.
+10. Uji login ADMIN, KA SPPG, dan akun lain; pastikan hanya ADMIN/KA SPPG dapat membuat akun, KA SPPG hanya dapat membuat ASLAP, dan akun lain ditolak.
 
 ## Status pekerjaan
-Ini adalah **fondasi database/auth**, belum merupakan fitur login yang selesai di UI. Aplikasi saat ini masih menyimpan catatan produksi di IndexedDB lokal. Sebelum login dinyatakan siap, perlu integrasi Supabase Auth pada `index.html`, migrasi data yang aman, fungsi admin untuk undangan/pengelolaan akun, dan pengujian RLS pada seluruh tabel produksi.
+Panel pembuatan akun kini tersedia di `akun.html` dan dapat dibuka dari Pengaturan. Ini bukan login penuh untuk seluruh aplikasi: halaman pencatatan utama masih menyimpan laporan di IndexedDB lokal. Integrasi sesi login ke seluruh aplikasi, migrasi data lokal ke Supabase, pengelolaan tim melalui UI, serta pengujian RLS semua tabel produksi masih merupakan pekerjaan lanjutan.
 
 ## Lima jenis akun resmi
 - `ADMIN`: mengelola akun, kelompok, dan pengaturan instansi; dapat membuat akun.
@@ -49,4 +55,15 @@ Contoh kelompok: Dapur, Persiapan, Pengolahan, Pemorsian/Pengemasan, Distribusi,
 ## Pembuatan akun anggota
 Akun anggota tidak dibuat dengan menyimpan password sendiri di tabel aplikasi. Integrasi UI harus memanggil Supabase Auth melalui fungsi server/Edge Function yang memeriksa sesi pemanggil dengan `berkala_can_create_accounts()`. Hanya `ADMIN` dan `KA_SPPG` aktif yang boleh membuat akun. Fungsi server membuat akun dengan Auth Admin API, lalu trigger database membuat profil dengan role awal `ASLAP`. Perubahan role tetap kewenangan `ADMIN`. Jangan pernah menerima role dari input pengguna tanpa validasi server. Service-role key hanya boleh berada di server/Edge Function, tidak pernah di browser atau APK.
 
-Catatan: skema tim ini adalah lapisan database awal. Fitur layar Admin untuk membuat tim, mengundang anggota, mengubah peran, dan mengatur hak akses belum dipasang pada aplikasi.
+Catatan: skema tim adalah lapisan database awal. UI untuk mengelola tim belum dipasang.
+
+## Panel pembuatan akun
+- Buka `akun.html` dari menu Pengaturan.
+- Login menggunakan akun ADMIN atau KA SPPG yang sudah dibuat dan diberi role melalui langkah bootstrap.
+- ADMIN dapat memilih salah satu dari lima role resmi.
+- KA SPPG hanya dapat membuat akun baru dengan role `ASLAP`; server memaksa role ini meskipun permintaan browser dimodifikasi.
+- Password awal minimal 10 karakter dan diproses oleh Supabase Auth, bukan disimpan dalam tabel profil.
+- Pembuatan akun dicatat ke `audit_logs`.
+- Edge Function memverifikasi JWT dan memeriksa role/active dari database sebelum memakai Auth Admin API.
+
+Penting: halaman panel ini membuat akun Auth, tetapi belum mengintegrasikan login dan pembatasan akses pada seluruh layar pencatatan. Jangan menganggap seluruh data produksi sudah terlindungi oleh login sampai integrasi aplikasi utama dan RLS tabel produksi selesai diuji.
