@@ -1,0 +1,8 @@
+# Configuration khusus tiap instalasi pelanggan
+berkala-config.js
+
+# Secrets dan konfigurasi lokal
+.env
+.env.*
+!.env.example
+supabase/.temp/

@@ -998,6 +998,9 @@ async function sharePDF(r){
 async function renderPengaturan(){
   const s=S.settings;const f=(p,l,o={})=>`<label class="fld"><span>${l}</span>${o.area?`<textarea id="s-${p.replace('.','-')}" data-set="${p}" rows="2">${esc(getPath(s,p))}</textarea>`:`<input id="s-${p.replace('.','-')}" data-set="${p}" value="${esc(getPath(s,p))}"${o.type?` type="${o.type}"`:''}>`}</label>`;
   $('#view-pengaturan').innerHTML=`<h1 class="vh">Pengaturan</h1>
+  <div class="card stack"><div class="sub-h">Manajemen akun BERKALA</div>
+    <p class="muted small" style="margin:0">ADMIN dan KA SPPG dapat membuka panel terpisah untuk membuat akun anggota. Fitur ini memerlukan konfigurasi Supabase instansi.</p>
+    <a class="btn-primary" href="akun.html" style="text-decoration:none" target="_blank" rel="noopener">Buka Kelola Akun ↗</a></div>
   <div class="card stack"><div class="sub-h">Kop laporan</div>${f('kop.judul','Judul dokumen')}${f('kop.program','Nama program')}${f('kop.sppg','Nama SPPG')}${f('kop.alamat','Alamat',{area:1})}<div class="grid2">${f('kop.telp','No. telepon')}${f('kop.kota','Kota (untuk tanda tangan)')}</div>${f('kop.email','Email')}</div>
   <div class="card stack"><div class="sub-h">Tanda tangan di PDF</div><div class="grid2">${f('ttd.disusunNama','Disusun oleh (nama)')}${f('ttd.disusunJabatan','Jabatan')}</div><div class="grid2">${f('ttd.mengetahuiNama','Mengetahui (nama)')}${f('ttd.mengetahuiJabatan','Jabatan')}</div></div>
   <div class="card stack"><div class="sub-h">Aset poster</div>
