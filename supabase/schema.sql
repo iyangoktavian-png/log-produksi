@@ -8,8 +8,8 @@ create extension if not exists pgcrypto;
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null default '',
-  role text not null default 'petugas'
-    check (role in ('admin','kepala_sppg','ahli_gizi','akuntan','kepala_dapur','petugas','relawan')),
+  role text not null default 'ASLAP'
+    check (role in ('ADMIN','ASLAP','KA_SPPG','AG','AK')),
   active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -24,7 +24,7 @@ set search_path = public
 as $$
   select exists (
     select 1 from public.profiles
-    where id = auth.uid() and role = 'admin' and active = true
+    where id = auth.uid() and role = 'ADMIN' and active = true
   );
 $$;
 
@@ -56,7 +56,7 @@ begin
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'full_name', ''),
-    'petugas'
+    'ASLAP'
   )
   on conflict (id) do nothing;
   return new;
@@ -70,7 +70,7 @@ for each row execute procedure public.berkala_create_profile();
 
 -- Catatan: akun admin pertama harus dipromosikan secara manual oleh pemilik project
 -- setelah membuat akun Auth pertama. Ganti UUID dengan ID akun tersebut:
--- update public.profiles set role = 'admin' where id = 'UUID-AKUN-ADMIN';
+-- update public.profiles set role = 'ADMIN' where id = 'UUID-AKUN-ADMIN';
 
 create table if not exists public.audit_logs (
   id uuid primary key default gen_random_uuid(),
