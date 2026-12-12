@@ -72,11 +72,11 @@ button{border:0;border-radius:11px;min-height:46px;padding:10px 16px;font:inheri
     return ({ADMIN:"ADMIN · Administrator",KA_SPPG:"KA SPPG · Kepala SPPG",ASLAP:"ASLAP · Asisten Lapangan",AG:"AG · Ahli Gizi",AK:"AK · Akuntan"})[role] || role;
   }
   async function openPanel(session) {
-    const {data,error}=await supabase.from("profiles").select("full_name,role,active").eq("id",session.user.id).single();
+    const {data,error}=await supabase.from("profiles").select("full_name,role,active,team_id").eq("id",session.user.id).single();
     if(error) throw error;
-    if(!data.active || !["ADMIN","KA_SPPG"].includes(data.role)) {
+    if(!data.active || !data.team_id || !["ADMIN","KA_SPPG"].includes(data.role)) {
       await supabase.auth.signOut();
-      throw new Error("Akun ini tidak memiliki izin membuat akun. Hubungi ADMIN instansi.");
+      throw new Error("Akun ini belum aktif, belum tergabung dalam tim, atau tidak memiliki izin membuat akun. Hubungi ADMIN instansi.");
     }
     currentRole=data.role;
     $("loginCard").classList.add("hidden");
