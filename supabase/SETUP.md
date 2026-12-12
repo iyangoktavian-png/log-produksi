@@ -43,8 +43,10 @@ where id = 'UUID-AKUN-ADMIN';
 - Database lokal IndexedDB dibuat terpisah berdasarkan `team_id`, sehingga perangkat yang dipakai beberapa instansi tidak mencampur laporan antar-tim.
 - Laporan dan foto disimpan lokal terlebih dahulu. Saat internet tersedia, aplikasi mengirim laporan ke `production_reports` dan foto ke bucket privat `berkala-private`.
 - Saat aplikasi online kembali, data cloud ditarik ke perangkat. Konflik edit memakai waktu pembaruan terbaru; trigger database mencegah update lama menimpa versi yang lebih baru.
+- Penghapusan laporan juga disinkronkan menggunakan penanda penghapusan (tombstone), termasuk pembersihan metadata dan foto cloud. Tombstone mencegah laporan lama muncul kembali pada perangkat lain.
+- Tab Pengaturan menyediakan tombol **Sinkronkan sekarang** untuk mencoba ulang jika sinkronisasi tertunda.
 - Data contoh lama pada database lokal lama tidak dihapus oleh perubahan ini. Data contoh tersebut tidak otomatis dipindahkan ke database tim.
 
 ## Batasan verifikasi
 
-Implementasi login, database lokal per tim, dan sinkronisasi telah ditambahkan pada branch pengembangan. Namun, migrasi SQL dan alur sinkronisasi belum diuji terhadap project Supabase pelanggan yang nyata. Sebelum dipakai operasional, pemilik project wajib menjalankan semua migrasi berurutan, deploy Edge Function, membuat ADMIN pertama, lalu menguji login, pembuatan akun, sinkronisasi foto/laporan, serta pemisahan dua tim uji. Jangan menghapus backup atau data perangkat lama sampai pengujian migrasi data selesai.
+Implementasi login, database lokal per project/tim, sinkronisasi laporan/foto, dan sinkronisasi penghapusan telah ditambahkan pada branch pengembangan. CI menjalankan PostgreSQL untuk menguji isolasi dua tim, larangan perubahan team_id, dan pencegahan update offline yang usang. Edge Function juga diperiksa dengan Deno. Namun, alur lengkap masih perlu diuji terhadap project Supabase pelanggan yang nyata. Sebelum dipakai operasional, pemilik project wajib menjalankan semua migrasi berurutan, deploy Edge Function, membuat ADMIN pertama, lalu menguji login, pembuatan akun, sinkronisasi foto/laporan, serta pemisahan dua tim uji. Jangan menghapus backup atau data perangkat lama sampai pengujian migrasi data selesai.
