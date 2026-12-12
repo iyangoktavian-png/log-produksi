@@ -369,12 +369,13 @@ function toast(msg,ms=3200){const t=$('#toast');t.textContent=msg;t.hidden=false
 function setSave(txt,cls=''){const el=$('#saveState');el.textContent=txt;el.className='savestate '+cls}
 
 /* ====== Penyimpanan (IndexedDB, cadangan memori) ====== */
-const DB={db:null,mem:null,
-  async init(){
+const DB={db:null,mem:null,name:null,
+  async init(name='log-produksi-sppg'){
+    this.name=name;
     try{
       if(!('indexedDB' in window))throw new Error('no idb');
       this.db=await new Promise((res,rej)=>{
-        const r=indexedDB.open('log-produksi-sppg',1);
+        const r=indexedDB.open(name,1);
         r.onupgradeneeded=()=>{const d=r.result;for(const n of ['reports','photos','meta'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:n==='meta'?'key':'id'})};
         r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'));
         setTimeout(()=>rej(new Error('timeout')),6000);
@@ -1199,16 +1200,19 @@ window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS
 
 /* ====== Mulai ====== */
 (async function init(){
-  await DB.init();
+  const auth=await window.BERKALA_AUTH_READY;
+  if(!auth)return;
+  await DB.init('berkala-team-'+auth.team_id);
   try{navigator.storage?.persist?.()}catch(e){}
   try{const st=await DB.get('meta','settings');if(st&&st.value)S.settings=mergeDeep(defaultSettings(),st.value)}catch(e){}
   $('#brandSppg').textContent=S.settings.kop.sppg;
-  try{const seeded=await DB.get('meta','seeded');if(!seeded){const ex=exampleReport();if(!(await DB.get('reports',ex.id)))await DB.put('reports',ex);await DB.put('meta',{key:'seeded',value:true})}}catch(e){}
   await refreshPMNames();
   buildHarianShell();await loadDate(todayKey());
   if(DB.mem)toast('Penyimpanan browser tidak tersedia. Data hanya sementara — gunakan Backup sebelum menutup halaman.',8000);
   const h=location.hash.slice(1);if(TABS.includes(h)&&h!=='harian')showTab(h);
   getDownloads();loadAssets();
+  syncTeamData().catch(e=>console.warn('BERKALA initial sync',e));
+  window.addEventListener('online',()=>syncTeamData().catch(e=>console.warn('BERKALA online sync',e)));
 })();
 </script>
 
