@@ -8,6 +8,9 @@ on:
     paths:
       - 'android/**'
       - 'index.html'
+      - 'akun.html'
+      - 'supabase/**'
+      - 'berkala-config.example.js'
       - '.github/workflows/build-android-apk.yml'
 
 permissions:
@@ -49,6 +52,7 @@ jobs:
           printf 'window.BERKALA_CONFIG = {supabaseUrl: "", supabaseAnonKey: ""};\\n' > app/src/main/assets/berkala-config.js
           curl -fsSL https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js -o app/src/main/assets/libs/supabase.js
           sed -i 's#https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2#libs/supabase.js#' app/src/main/assets/akun.html
+          sed -i 's#https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js#libs/supabase.js#' app/src/main/assets/index.html
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js -o app/src/main/assets/libs/jspdf.umd.min.js
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js -o app/src/main/assets/libs/pdf.min.js
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js -o app/src/main/assets/libs/pdf.worker.min.js
@@ -70,6 +74,20 @@ jobs:
           cd android
           python tools/generate_icon.py
 
+      - name: Validate embedded JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess, tempfile
+          for html in [Path('index.html'), Path('akun.html')]:
+              source=html.read_text()
+              for i, script in enumerate(re.findall(r'<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>', source, re.I)):
+                  if not script.strip(): continue
+                  with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f:
+                      f.write(script); name=f.name
+                  subprocess.run(['node','--check',name],check=True)
+          PY
+
       - name: Build offline debug APK
         working-directory: android
         run: gradle --no-daemon assembleDebug
@@ -77,7 +95,36 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: berkala-android-offline
+          name: berkala-android-debug-sample
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Prepare release signing key
+        if: ${{ secrets.BERKALA_KEYSTORE_BASE64 != '' && secrets.BERKALA_KEYSTORE_PASSWORD != '' && secrets.BERKALA_KEY_ALIAS != '' && secrets.BERKALA_KEY_PASSWORD != '' }}
+        env:
+          BERKALA_KEYSTORE_BASE64: ${{ secrets.BERKALA_KEYSTORE_BASE64 }}
+        run: |
+          echo "$BERKALA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/berkala-release.jks"
+          echo "BERKALA_KEYSTORE_PATH=$RUNNER_TEMP/berkala-release.jks" >> "$GITHUB_ENV"
+          echo "BERKALA_KEYSTORE_PASSWORD=${{ secrets.BERKALA_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "BERKALA_KEY_ALIAS=${{ secrets.BERKALA_KEY_ALIAS }}" >> "$GITHUB_ENV"
+          echo "BERKALA_KEY_PASSWORD=${{ secrets.BERKALA_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        if: ${{ env.BERKALA_KEYSTORE_PATH != '' }}
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+
+      - name: Upload signed release APK
+        if: ${{ env.BERKALA_KEYSTORE_PATH != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: berkala-android-release-signed
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Explain missing release signing configuration
+        if: ${{ env.BERKALA_KEYSTORE_PATH == '' }}
+        run: echo 'Signed release skipped. Configure BERKALA_KEYSTORE_BASE64, BERKALA_KEYSTORE_PASSWORD, BERKALA_KEY_ALIAS, and BERKALA_KEY_PASSWORD repository secrets.'
