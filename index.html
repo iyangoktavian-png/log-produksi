@@ -513,7 +513,7 @@ function scheduleSave(){setSave('Menyimpan…');clearTimeout(S.saveT);S.saveT=se
 async function saveNow(){
   S.saveT=null;const r=S.report;if(!r)return;
   r.updatedAt=Date.now();if(!r.createdAt)r.createdAt=r.updatedAt;
-  try{await DB.put('reports',r);const d=new Date();
+  try{await DB.del('meta',reportTombstoneKey(r.date));await DB.put('reports',r);const d=new Date();
     setSave(navigator.onLine&&window.BERKALA_AUTH?.client?'Tersimpan lokal · menyinkronkan…':`Tersimpan offline ${pad(d.getHours())}.${pad(d.getMinutes())}`,navigator.onLine?'':'ok');
     if(navigator.onLine&&window.BERKALA_AUTH?.client)syncOneReport(r).then(result=>{if(result==='remote'&&S.date===r.date)loadDate(r.date);else setSave('Tersinkron ke cloud','ok')}).catch(e=>{console.warn('BERKALA sync',e);setSave('Tersimpan lokal · sinkronisasi tertunda','')});
   }catch(e){setSave('Gagal menyimpan','err');toast('Gagal menyimpan. Penyimpanan perangkat mungkin penuh — buat backup lalu hapus laporan lama.',6000)}
@@ -765,7 +765,7 @@ async function deleteReportSheet(date){
   if(!r&&!(S.date===date&&S.report&&S.report.updatedAt)){toast('Tanggal ini belum punya laporan tersimpan');return}
   const n=photoIds(r||S.report).length;
   sheet({title:'Hapus laporan?',body:`<p><b>${esc(longDate(date))}</b> beserta ${n} foto akan dihapus dari perangkat ini. Tindakan ini tidak bisa dibatalkan.</p><p class="muted small">Buat backup di Pengaturan bila ingin menyimpan salinan.</p>`,
-    actions:[{label:'Batal'},{label:'Hapus laporan',danger:true,run:async()=>{clearTimeout(S.saveT);S.saveT=null;const cur=r||S.report;await dropPhotos(photoIds(cur));await DB.del('reports',date);if(S.date===date){S.report=blankReport(date);S.photos=new Map();renderHarian();setSave('Belum diisi')}toast('Laporan dihapus');if(S.tab==='riwayat')renderRiwayat()}}]});
+    actions:[{label:'Batal'},{label:'Hapus laporan',danger:true,run:async()=>{clearTimeout(S.saveT);S.saveT=null;const cur=r||S.report;await DB.put('meta',{key:reportTombstoneKey(date),value:{date,deletedAt:Date.now(),deletedBy:window.BERKALA_AUTH?.profile?.id}});await dropPhotos(photoIds(cur));await DB.del('reports',date);if(S.date===date){S.report=blankReport(date);S.photos=new Map();renderHarian();setSave('Belum diisi')}toast('Laporan dihapus. Penghapusan akan disinkronkan saat online.');if(S.tab==='riwayat')renderRiwayat()}}]});
 }
 
 /* ====== Riwayat ====== */
