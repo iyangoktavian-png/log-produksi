@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsFor(req) });
   if (req.method !== "POST") return reply(405, { error: "Method tidak diizinkan." }, req);
 
-  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) return reply(401, { error: "Silakan login terlebih dahulu." }, req);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
   if (fullName.length < 2 || fullName.length > 100) {
     return reply(400, { error: "Nama harus berisi 2–100 karakter." }, req);
   }
-  if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return reply(400, { error: "Alamat email tidak valid." }, req);
   }
   if (password.length < 10 || password.length > 72) {
