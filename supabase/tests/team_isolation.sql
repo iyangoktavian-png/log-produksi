@@ -82,6 +82,12 @@ begin
   if n <> 0 then raise exception 'Team A can read Team B photo metadata'; end if;
   select count(*) into n from storage.objects where bucket_id='berkala-private' and name like '22222222-%';
   if n <> 0 then raise exception 'Team A can read Team B storage objects'; end if;
+  delete from public.production_photos where team_id='22222222-2222-4222-8222-222222222222';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'Team A deleted Team B photo metadata'; end if;
+  delete from storage.objects where bucket_id='berkala-private' and name like '22222222-%';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'Team A deleted Team B storage objects'; end if;
   begin
     insert into public.production_reports(team_id,report_date,payload,updated_by)
     values ('22222222-2222-4222-8222-222222222222','2026-12-02','{}',auth.uid());
@@ -135,6 +141,12 @@ begin
   if n <> 0 then raise exception 'Team B can read Team A photo metadata'; end if;
   select count(*) into n from storage.objects where bucket_id='berkala-private' and name like '11111111-%';
   if n <> 0 then raise exception 'Team B can read Team A storage objects'; end if;
+  delete from public.production_photos where team_id='11111111-1111-4111-8111-111111111111';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'Team B deleted Team A photo metadata'; end if;
+  delete from storage.objects where bucket_id='berkala-private' and name like '11111111-%';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'Team B deleted Team A storage objects'; end if;
   begin
     insert into public.production_reports(team_id,report_date,payload,updated_by)
     values ('11111111-1111-4111-8111-111111111111','2026-12-02','{}',auth.uid());
