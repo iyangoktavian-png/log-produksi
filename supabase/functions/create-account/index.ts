@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
 
   const { data: caller, error: profileError } = await adminClient
     .from("profiles")
-    .select("id, role, active")
+    .select("id, role, active, team_id")
     .eq("id", authData.user.id)
     .maybeSingle();
 
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
     return reply(403, { error: "Hanya ADMIN dan KA SPPG aktif yang boleh membuat akun." });
   }
 
-  let input: Record<string, unknown>;
+  if (!caller.team_id) return reply(409, { error: "Tim akun pengelola belum disiapkan oleh pemilik project." });\n\n  let input: Record<string, unknown>;
   try { input = await req.json(); } catch { return reply(400, { error: "Format data tidak valid." }); }
 
   const fullName = String(input.full_name || "").trim();
@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
   if (caller.role === "ADMIN" && assignedRole !== "ASLAP") {
     const { error: roleError } = await adminClient
       .from("profiles")
-      .update({ role: assignedRole, full_name: fullName, updated_at: new Date().toISOString() })
+      .update({ role: assignedRole, full_name: fullName, team_id: caller.team_id, updated_at: new Date().toISOString() })
       .eq("id", created.user.id);
     if (roleError) {
       await adminClient.auth.admin.deleteUser(created.user.id);
@@ -105,11 +105,11 @@ Deno.serve(async (req) => {
     }
   } else {
     await adminClient.from("profiles")
-      .update({ full_name: fullName, updated_at: new Date().toISOString() })
+      .update({ full_name: fullName, team_id: caller.team_id, updated_at: new Date().toISOString() })
       .eq("id", created.user.id);
   }
 
-  await adminClient.from("audit_logs").insert({
+  const { error: membershipError } = await adminClient.from("team_members").upsert({\n    team_id: caller.team_id, user_id: created.user.id, team_role: "member"\n  });\n  if (membershipError) {\n    await adminClient.auth.admin.deleteUser(created.user.id);\n    return reply(500, { error: "Akun tidak dapat ditambahkan ke tim. Pembuatan akun dibatalkan." });\n  }\n\n  await adminClient.from("audit_logs").insert({
     actor_id: authData.user.id,
     action: "account.created",
     details: { created_user_id: created.user.id, assigned_role: assignedRole },
