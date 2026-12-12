@@ -10,6 +10,24 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
 </head>
 <body>
+<style>
+#berkala-auth{position:fixed;inset:0;z-index:99999;background:#f1f5f2;color:#14231b;display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif}
+#berkala-auth .auth-card{width:min(100%,460px);background:#fff;border:1px solid #d2ddd6;border-radius:20px;padding:22px;box-shadow:0 18px 50px #14231b18}
+#berkala-auth h1{font-size:25px;margin:4px 0 8px}#berkala-auth p{color:#5a6b61;line-height:1.5;font-size:14px}
+#berkala-auth label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
+#berkala-auth input{width:100%;min-height:44px;border:1px solid #cbd8cf;border-radius:10px;padding:10px;font:inherit}
+#berkala-auth button{width:100%;min-height:46px;border:0;border-radius:11px;background:#1d6a48;color:white;font-weight:750;margin-top:14px}
+#berkala-auth .muted{font-size:12px}#berkala-auth .error{color:#a12b2b;background:#f8e2e0;padding:10px;border-radius:9px}
+#berkala-auth .hidden{display:none!important}#berkala-account{position:fixed;z-index:999;right:12px;top:10px;background:#fff;border:1px solid #d2ddd6;border-radius:999px;padding:5px 10px;font:12px system-ui;color:#1d6a48}
+</style>
+<div id="berkala-auth"><section class="auth-card">
+<div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#1d6a48">BERKALA · SISTEM PRODUKSI</div>
+<h1 id="ba-title">Hubungkan project instansi</h1>
+<p id="ba-desc">Setiap instansi memakai project Supabase miliknya sendiri. Data laporan tersimpan lokal dan disinkronkan saat internet tersedia.</p>
+<form id="ba-config"><label for="ba-url">URL Supabase instansi</label><input id="ba-url" type="url" placeholder="https://project-anda.supabase.co" required><label for="ba-key">Anon / publishable key</label><input id="ba-key" type="password" autocomplete="off" required><button type="submit">Simpan konfigurasi</button></form>
+<form id="ba-login" class="hidden"><label for="ba-email">Email akun</label><input id="ba-email" type="email" autocomplete="username" required><label for="ba-password">Password</label><input id="ba-password" type="password" autocomplete="current-password" required><button type="submit">Masuk ke BERKALA</button></form>
+<p id="ba-error" class="muted" role="status"></p><p class="muted">Kunci service_role tidak dibutuhkan dan jangan pernah dimasukkan ke aplikasi.</p>
+</section></div>
 <title>Log Produksi &amp; Laporan Harian</title>
 <meta name="claude:search" content="Aplikasi pencatatan dokumentasi produksi dapur makan bergizi gratis per tanggal: penerimaan barang, persiapan, pengolahan, pemorsian, distribusi penerima manfaat, labeling, gramasi dan cuci ompreng, lengkap dengan foto dari kamera HP, lalu otomatis menghasilkan dua keluaran: laporan PDF (harian atau berkala) dan poster menu harian siap unggah (Menu MBG Hari Ini dengan tabel PM, serta info gizi per porsi). Mirip buku log dapur atau formulir laporan harian SPPG.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -300,6 +318,23 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 <datalist id="dl-rinc"><option>Layak</option><option>Tidak layak</option></datalist>
 <datalist id="dl-pm"></datalist>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+window.BERKALA_AUTH_READY = new Promise(resolve => {
+ const $=id=>document.getElementById(id), root=$('berkala-auth');
+ const stored=()=>{try{return JSON.parse(localStorage.getItem('berkala.public.config')||'null')}catch(e){return null}};
+ const cfg=stored()||window.BERKALA_CONFIG||{};
+ const showError=m=>{$('ba-error').textContent=m;$('ba-error').className='error'};
+ const openLogin=()=>{$('ba-config').classList.add('hidden');$('ba-login').classList.remove('hidden');$('ba-title').textContent='Login BERKALA';$('ba-desc').textContent='Masuk menggunakan akun yang dibuat oleh ADMIN atau KA SPPG.'};
+ if(cfg.supabaseUrl)$('ba-url').value=cfg.supabaseUrl;if(cfg.supabaseAnonKey)$('ba-key').value=cfg.supabaseAnonKey;
+ $('ba-config').addEventListener('submit',e=>{e.preventDefault();const url=$('ba-url').value.trim().replace(/\/$/,'');const key=$('ba-key').value.trim();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)){showError('URL Supabase tidak valid.');return}if(key.length<20){showError('Anon/publishable key belum valid.');return}localStorage.setItem('berkala.public.config',JSON.stringify({supabaseUrl:url,supabaseAnonKey:key}));location.reload()});
+ if(!cfg.supabaseUrl||!cfg.supabaseAnonKey||!window.supabase?.createClient){resolve(null);return}
+ const client=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});window.BERKALA_AUTH={client,profile:null};
+ const finish=profile=>{window.BERKALA_AUTH.profile=profile;root.remove();const chip=document.createElement('button');chip.id='berkala-account';chip.type='button';chip.textContent=(profile.full_name||profile.role)+' · Keluar';chip.onclick=async()=>{if(confirm('Keluar dari akun BERKALA? Data lokal tim ini tetap tersimpan di perangkat.')){await client.auth.signOut();location.reload()}};document.body.appendChild(chip);resolve(profile)};
+ $('ba-login').addEventListener('submit',async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;b.textContent='Memeriksa akun…';try{const {data,error}=await client.auth.signInWithPassword({email:$('ba-email').value.trim(),password:$('ba-password').value});if(error)throw error;const {data:p,error:pe}=await client.from('profiles').select('id,full_name,role,active,team_id').eq('id',data.user.id).single();if(pe)throw pe;if(!p.active||!p.team_id||!['ADMIN','KA_SPPG','ASLAP','AG','AK'].includes(p.role))throw new Error('Profil belum aktif atau belum tergabung dalam tim. Hubungi pemilik project.');localStorage.setItem('berkala.profile.'+data.user.id,JSON.stringify(p));finish(p)}catch(err){showError(err.message||'Login gagal. Periksa koneksi dan data akun.')}finally{b.disabled=false;b.textContent='Masuk ke BERKALA'}});
+ try{const {data,error}=await client.auth.getSession();if(error)throw error;if(data.session){const cached=JSON.parse(localStorage.getItem('berkala.profile.'+data.session.user.id)||'null');if(navigator.onLine){const {data:p,error:pe}=await client.from('profiles').select('id,full_name,role,active,team_id').eq('id',data.session.user.id).single();if(!pe&&p?.active&&p.team_id){localStorage.setItem('berkala.profile.'+data.session.user.id,JSON.stringify(p));finish(p);return}if(pe)throw pe}else if(cached?.active&&cached.team_id){finish(cached);return}}}catch(err){showError(err.message||'Tidak dapat memeriksa sesi.')}openLogin();
+});
+</script>
 <script>
 'use strict';
 /* ====== Konstanta ====== */
