@@ -961,7 +961,7 @@ async function previewPDF(res){
   const body=openViewer(`Pratinjau · ${res.name}`,[{label:'Unduh PDF',primary:true,act:'ldownload'},{label:'Bagikan',act:'lshare'}]);
   body.innerHTML='<p class="muted center">Memuat pratinjau…</p>';
   try{
-    await loadScript(LIBS.pdfjs);await loadScript(LIBS.pdfw);
+    await loadScript(LIBS.pdfjs);
     const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=LIBS.pdfw;
     const pdf=await lib.getDocument({data:new Uint8Array(await res.blob.arrayBuffer())}).promise;
     body.innerHTML=`<p class="muted center small" style="margin:0">${pdf.numPages} halaman · ${(res.blob.size/1048576).toFixed(1).replace('.',',')} MB</p>`;
@@ -1000,7 +1000,7 @@ async function renderPengaturan(){
   $('#view-pengaturan').innerHTML=`<h1 class="vh">Pengaturan</h1>
   <div class="card stack"><div class="sub-h">Manajemen akun BERKALA</div>
     <p class="muted small" style="margin:0">ADMIN dan KA SPPG dapat membuka panel terpisah untuk membuat akun anggota. Fitur ini memerlukan konfigurasi Supabase instansi.</p>
-    <a class="btn-primary" href="akun.html" style="text-decoration:none" target="_blank" rel="noopener">Buka Kelola Akun ↗</a></div>
+    <a class="btn-primary" href="akun.html" style="text-decoration:none">Buka Kelola Akun ↗</a></div>
   <div class="card stack"><div class="sub-h">Kop laporan</div>${f('kop.judul','Judul dokumen')}${f('kop.program','Nama program')}${f('kop.sppg','Nama SPPG')}${f('kop.alamat','Alamat',{area:1})}<div class="grid2">${f('kop.telp','No. telepon')}${f('kop.kota','Kota (untuk tanda tangan)')}</div>${f('kop.email','Email')}</div>
   <div class="card stack"><div class="sub-h">Tanda tangan di PDF</div><div class="grid2">${f('ttd.disusunNama','Disusun oleh (nama)')}${f('ttd.disusunJabatan','Jabatan')}</div><div class="grid2">${f('ttd.mengetahuiNama','Mengetahui (nama)')}${f('ttd.mengetahuiJabatan','Jabatan')}</div></div>
   <div class="card stack"><div class="sub-h">Aset poster</div>
