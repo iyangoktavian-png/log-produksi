@@ -1292,7 +1292,7 @@ async function syncTeamData(){
  setSave('Memeriksa sinkronisasi…');
  const metaRows=await DB.all('meta');const tombstones=metaRows.filter(x=>typeof x.key==='string'&&x.key.startsWith('tombstone:')).map(x=>x.value).filter(Boolean);
  for(const tomb of tombstones)await syncDeleteReport(tomb);
- const {data:remoteRows,error}=await client.from('production_reports').select('id,report_date,payload,updated_at,deleted_at').eq('team_id',team);if(error)throw error;
+ const remoteRows=[];for(let offset=0;;offset+=500){const {data:page,error}=await client.from('production_reports').select('id,report_date,payload,updated_at,deleted_at').eq('team_id',team).order('report_date',{ascending:true}).range(offset,offset+499);if(error)throw error;remoteRows.push(...(page||[]));if(!page||page.length<500)break}
  const localRows=await DB.all('reports'),localByDate=new Map(localRows.map(r=>[r.date,r]));
  for(const row of remoteRows||[]){
   const local=localByDate.get(row.report_date),rt=Math.max(Number(row.payload?.updatedAt||0),Date.parse(row.updated_at)||0),lt=Number(local?.updatedAt||0);
