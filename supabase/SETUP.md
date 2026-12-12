@@ -36,5 +36,15 @@ where id = 'UUID-AKUN-ADMIN';
 5. Set secret Edge Function di project tersebut: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, dan `ALLOWED_ORIGIN`. Isi `ALLOWED_ORIGIN` dengan daftar origin persis yang dipisahkan koma, misalnya `https://iyangoktavian-png.github.io,https://appassets.androidplatform.net` (tambahkan origin hosting milik pelanggan jika berbeda). Endpoint menolak origin browser yang tidak terdaftar.
 6. Masukkan URL dan anon/publishable key project pelanggan ke konfigurasi aplikasi. Anon/publishable key boleh ada di aplikasi; service-role key tidak boleh.
 
-## Batasan status saat ini
-Migrasi `20261213_offline_sync.sql` hanya menyiapkan backend untuk sinkronisasi: tabel laporan dan metadata foto serta bucket Storage privat yang dibatasi per tim. **Sinkronisasi otomatis dari IndexedDB aplikasi ke tabel/bucket tersebut belum diimplementasikan dan belum boleh dianggap aktif.** Aplikasi masih menyimpan data lokal sampai fitur sinkronisasi, pemisahan data lokal antar-akun, dan pengujian konflik selesai. Jangan menghapus data perangkat sebelum proses sinkronisasi selesai diuji.
+## Alur aplikasi dan sinkronisasi
+
+- Saat pertama dibuka, aplikasi meminta URL project Supabase dan anon/publishable key milik instansi. Konfigurasi disimpan pada penyimpanan privat aplikasi/peramban di perangkat tersebut.
+- Semua role wajib login. Aplikasi memeriksa profil aktif dan `team_id`; tanpa tim, akses laporan ditolak.
+- Database lokal IndexedDB dibuat terpisah berdasarkan `team_id`, sehingga perangkat yang dipakai beberapa instansi tidak mencampur laporan antar-tim.
+- Laporan dan foto disimpan lokal terlebih dahulu. Saat internet tersedia, aplikasi mengirim laporan ke `production_reports` dan foto ke bucket privat `berkala-private`.
+- Saat aplikasi online kembali, data cloud ditarik ke perangkat. Konflik edit memakai waktu pembaruan terbaru; trigger database mencegah update lama menimpa versi yang lebih baru.
+- Data contoh lama pada database lokal lama tidak dihapus oleh perubahan ini. Data contoh tersebut tidak otomatis dipindahkan ke database tim.
+
+## Batasan verifikasi
+
+Implementasi login, database lokal per tim, dan sinkronisasi telah ditambahkan pada branch pengembangan. Namun, migrasi SQL dan alur sinkronisasi belum diuji terhadap project Supabase pelanggan yang nyata. Sebelum dipakai operasional, pemilik project wajib menjalankan semua migrasi berurutan, deploy Edge Function, membuat ADMIN pertama, lalu menguji login, pembuatan akun, sinkronisasi foto/laporan, serta pemisahan dua tim uji. Jangan menghapus backup atau data perangkat lama sampai pengujian migrasi data selesai.
