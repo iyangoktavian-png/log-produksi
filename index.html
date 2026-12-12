@@ -1233,6 +1233,37 @@ async function showTab(t){
 }
 window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS.includes(t)&&t!==S.tab)showTab(t)});
 
+/* ====== Sinkronisasi tim ====== */
+function berkalaPhotoBlob(dataUrl){const parts=dataUrl.split(",");const mime=(parts[0].match(/:(.*?);/)||[])[1]||"image/jpeg";const raw=atob(parts[1]||"");const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:mime})}
+function berkalaBlobDataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(blob)})}
+async function berkalaDownloadPhotos(report){
+ const auth=window.BERKALA_AUTH,client=auth?.client,team=auth?.profile?.team_id;if(!client||!team||!report)return;
+ const {data:rows,error}=await client.from("production_photos").select("id,storage_path,content_type,updated_at").eq("team_id",team).eq("report_date",report.date);if(error)throw error;
+ for(const row of rows||[]){if(await DB.get("photos",row.id))continue;const {data:blob,error:de}=await client.storage.from("berkala-private").download(row.storage_path);if(de)throw de;const rec={id:row.id,data:await berkalaBlobDataUrl(blob),w:0,h:0,date:report.date,createdAt:Date.parse(row.updated_at)||Date.now()};await DB.put("photos",rec);if(S.date===report.date)S.photos.set(row.id,rec)}
+}
+async function syncOneReport(report){
+ const auth=window.BERKALA_AUTH,client=auth?.client,profile=auth?.profile;if(!navigator.onLine||!client||!profile?.team_id||!report)return;
+ const team=profile.team_id,user=profile.id;
+ const {data:remote,error:readError}=await client.from("production_reports").select("id,payload,updated_at").eq("team_id",team).eq("report_date",report.date).maybeSingle();if(readError)throw readError;
+ const localTime=Number(report.updatedAt||0),remoteTime=Math.max(Number(remote?.payload?.updatedAt||0),Date.parse(remote?.updated_at)||0);
+ if(remote&&remoteTime>localTime){await DB.put("reports",remote.payload);await berkalaDownloadPhotos(remote.payload);return "remote"}
+ for(const id of photoIds(report)){const photo=await DB.get("photos",id);if(!photo?.data)continue;const path=team+"/"+report.date+"/"+id+".jpg";const blob=berkalaPhotoBlob(photo.data);const {error:upError}=await client.storage.from("berkala-private").upload(path,blob,{contentType:"image/jpeg",upsert:true});if(upError)throw upError;
+  const {error:metaError}=await client.from("production_photos").upsert({id,team_id:team,report_date:report.date,storage_path:path,content_type:"image/jpeg",updated_by:user,updated_at:new Date(report.updatedAt||Date.now()).toISOString()},{onConflict:"id"});if(metaError)throw metaError;
+ }
+ const {error:writeError}=await client.from("production_reports").upsert({team_id:team,report_date:report.date,payload:report,updated_by:user,updated_at:new Date(report.updatedAt||Date.now()).toISOString()},{onConflict:"team_id,report_date"});if(writeError)throw writeError;return "local";
+}
+async function syncTeamData(){
+ const auth=window.BERKALA_AUTH,client=auth?.client,team=auth?.profile?.team_id;if(!navigator.onLine||!client||!team)return;
+ setSave("Memeriksa sinkronisasi…");
+ const {data:remoteRows,error}=await client.from("production_reports").select("id,report_date,payload,updated_at").eq("team_id",team);if(error)throw error;
+ const localRows=await DB.all("reports"),localByDate=new Map(localRows.map(r=>[r.date,r]));
+ for(const row of remoteRows||[]){const local=localByDate.get(row.report_date),rt=Math.max(Number(row.payload?.updatedAt||0),Date.parse(row.updated_at)||0),lt=Number(local?.updatedAt||0);if(!local||rt>lt){await DB.put("reports",row.payload);await berkalaDownloadPhotos(row.payload)}else if(local){await syncOneReport(local)}}
+ const remoteDates=new Set((remoteRows||[]).map(r=>r.report_date));
+ for(const local of localRows){if(!remoteDates.has(local.date))await syncOneReport(local)}
+ if(S.report){const fresh=await DB.get("reports",S.date);if(fresh&&Number(fresh.updatedAt||0)>Number(S.report.updatedAt||0)){S.report=normalize(fresh);S.photos=new Map();for(const id of photoIds(S.report)){const p=await DB.get("photos",id);if(p)S.photos.set(id,p)}renderHarian()}}
+ setSave("Sinkronisasi selesai","ok");
+}
+
 /* ====== Mulai ====== */
 (async function init(){
   const auth=await window.BERKALA_AUTH_READY;
