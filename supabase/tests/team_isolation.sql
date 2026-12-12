@@ -67,6 +67,9 @@ begin
   if n <> 1 then raise exception 'Team A report visibility expected 1, got %', n; end if;
   select count(*) into n from public.production_reports where team_id='22222222-2222-4222-8222-222222222222';
   if n <> 0 then raise exception 'Team A can read Team B reports'; end if;
+  update public.production_reports set deleted_at=now(),updated_at=now(),updated_by=auth.uid() where team_id='22222222-2222-4222-8222-222222222222';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'Team A changed Team B report deletion state'; end if;
   select count(*) into n from public.profiles where team_id='22222222-2222-4222-8222-222222222222';
   if n <> 0 then raise exception 'Team A can read Team B profiles'; end if;
   select count(*) into n from public.teams where id='22222222-2222-4222-8222-222222222222';
@@ -117,6 +120,9 @@ begin
   if n <> 1 then raise exception 'Team B report visibility expected 1, got %', n; end if;
   select count(*) into n from public.production_reports where team_id='11111111-1111-4111-8111-111111111111';
   if n <> 0 then raise exception 'Team B can read Team A reports'; end if;
+  update public.production_reports set deleted_at=now(),updated_at=now(),updated_by=auth.uid() where team_id='11111111-1111-4111-8111-111111111111';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'Team B changed Team A report deletion state'; end if;
   select count(*) into n from public.profiles where team_id='11111111-1111-4111-8111-111111111111';
   if n <> 0 then raise exception 'Team B can read Team A profiles'; end if;
   select count(*) into n from public.teams where id='11111111-1111-4111-8111-111111111111';
