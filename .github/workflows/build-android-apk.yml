@@ -97,6 +97,12 @@ jobs:
         working-directory: android
         run: gradle --no-daemon assembleDebug
 
+      - name: Verify Android APK package and signature
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 5
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
