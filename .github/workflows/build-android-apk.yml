@@ -7,6 +7,7 @@ on:
       - berkala-android
     paths:
       - 'android/**'
+      - 'index.html'
       - '.github/workflows/build-android-apk.yml'
 
 permissions:
@@ -27,9 +28,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Install Android platform
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        with:
+          packages: 'platform-tools, platforms;android-35, build-tools;35.0.0'
 
       - name: Install Gradle
         run: |
@@ -37,20 +37,40 @@ jobs:
           unzip -q /tmp/gradle.zip -d /tmp
           echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
 
+      - name: Package offline web app and PDF libraries
+        working-directory: android
+        run: |
+          mkdir -p app/src/main/assets/libs
+          cp ../index.html app/src/main/assets/index.html
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js -o app/src/main/assets/libs/jspdf.umd.min.js
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js -o app/src/main/assets/libs/pdf.min.js
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js -o app/src/main/assets/libs/pdf.worker.min.js
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/assets/index.html')
+          s=p.read_text()
+          s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','libs/jspdf.umd.min.js')
+          s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','libs/pdf.min.js')
+          s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js','libs/pdf.worker.min.js')
+          import re
+          s=re.sub(r'\s*<link[^>]+(?:fonts\\.googleapis\\.com|fonts\\.gstatic\\.com)[^>]*>', '', s, flags=re.I)
+          p.write_text(s)
+          PY
+
       - name: Generate BERKALA launcher icon
         run: |
           python -m pip install --quiet Pillow
           cd android
           python tools/generate_icon.py
 
-      - name: Build debug APK
+      - name: Build offline debug APK
         working-directory: android
         run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: berkala-android-debug
+          name: berkala-android-offline
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
