@@ -1,71 +1,46 @@
-# BERKALA — fondasi instalasi mandiri
+# BERKALA — Supabase dan privasi per tim
 
-Repository ini adalah aplikasi PWA satu-instansi. Model penjualan yang dipilih:
-**satu salinan aplikasi + satu project database Supabase terpisah untuk setiap pembeli.**
+## Prinsip deployment
 
-## Prinsip privasi
-- Setiap pembeli membuat/memiliki project Supabase sendiri.
-- Pemilik produk BERKALA tidak diberi akses ke project atau data pelanggan.
-- Jangan menggunakan satu project database bersama untuk model cabang mandiri.
-- Jangan pernah memasukkan Supabase `service_role` key ke file frontend, GitHub, atau APK.
-- Kunci `anon/publishable` boleh digunakan di frontend hanya bersama RLS yang benar.
+- Satu project Supabase milik pelanggan untuk setiap instansi/tim mandiri.
+- Pemilik aplikasi BERKALA tidak ditambahkan sebagai anggota project pelanggan dan tidak memiliki kredensial untuk membaca data pelanggan.
+- Untuk satu project yang menampung lebih dari satu tim, semua tabel laporan, profil, metadata foto, dan Storage menggunakan RLS berdasarkan `team_id`.
+- Jangan pernah memasukkan `service_role` key ke browser, file konfigurasi publik, repository, atau APK. Kunci tersebut hanya disimpan sebagai secret Edge Function.
 
-## Berkas fondasi
-- `supabase/schema.sql`: profil, peran, audit log, dan kebijakan RLS awal.
-- `berkala-config.example.js`: contoh konfigurasi publik untuk frontend.
-- `akun.html`: panel login dan pembuatan akun.
-- `supabase/functions/create-account/index.ts`: Edge Function yang memeriksa peran sebelum membuat akun menggunakan Auth Admin API.
-- `supabase/config.toml`: mewajibkan JWT pada Edge Function.
+## Urutan pemasangan
 
-## Langkah pemasangan per pelanggan
-1. Buat project Supabase baru atas nama pelanggan.
-2. Jalankan seluruh `supabase/schema.sql` di SQL Editor project tersebut.
-3. Di Authentication > Providers, aktifkan Email. Nonaktifkan public sign-ups agar pengguna tidak dapat mendaftar sendiri.
-4. Di Authentication > Users, buat pengguna pertama secara manual melalui Dashboard. Tetapkan password awal yang kuat.
-5. Salin UUID pengguna pertama. Di SQL Editor jalankan `update public.profiles set role = 'ADMIN' where id = 'UUID-AKUN-ADMIN';` dengan UUID yang benar.
-6. Salin `berkala-config.example.js` menjadi `berkala-config.js`, lalu isi URL dan anon/publishable key project pelanggan. File ini tidak boleh di-commit ke GitHub.
-7. Pasang Supabase CLI pada komputer pengelola dan login ke project pelanggan. Simpan URL, anon key, dan service-role key sebagai secrets Edge Function. Contoh: `supabase secrets set --project-ref REF_PROJECT SUPABASE_URL=https://PROJECT.supabase.co SUPABASE_ANON_KEY=ANON_KEY SUPABASE_SERVICE_ROLE_KEY=SERVICE_ROLE_KEY ALLOWED_ORIGIN=https://DOMAIN-APLIKASI`.
-8. Deploy Edge Function: `supabase functions deploy create-account --project-ref REF_PROJECT`.
-9. Deploy salinan aplikasi ke hosting milik pelanggan. Pastikan `akun.html` dan `berkala-config.js` ikut terpasang.
-10. Uji login ADMIN, KA SPPG, dan akun lain; pastikan hanya ADMIN/KA SPPG dapat membuat akun, KA SPPG hanya dapat membuat ASLAP, dan akun lain ditolak.
+Lihat panduan lengkap di [SETUP.md](SETUP.md). Jalankan pada project pelanggan:
 
-Jangan kirim service-role key melalui chat, email biasa, atau memasukkannya ke file frontend. Jalankan perintah secrets pada komputer pengelola yang tepercaya.
+1. `supabase/schema.sql`
+2. `supabase/migrations/20261212_team_isolation.sql`
+3. `supabase/migrations/20261213_offline_sync.sql`
+4. `supabase/migrations/20261214_report_tombstones.sql`
 
-## Status pekerjaan
-Panel pembuatan akun kini tersedia di `akun.html` dan dapat dibuka dari Pengaturan. Skema SQL juga menutup perubahan profil langsung dari browser; perubahan role/status hanya dilakukan oleh proses server tepercaya. Ini bukan login penuh untuk seluruh aplikasi: halaman pencatatan utama masih menyimpan laporan di IndexedDB lokal. Integrasi sesi login ke seluruh aplikasi, migrasi data lokal ke Supabase, pengelolaan tim melalui UI, serta pengujian RLS semua tabel produksi masih merupakan pekerjaan lanjutan.
+Jika project sudah pernah menjalankan migrasi 20261213 versi lama, tetap jalankan migrasi 20261214 agar kolom penanda penghapusan tersedia.
 
-## Lima jenis akun resmi
-- `ADMIN`: mengelola akun, kelompok, dan pengaturan instansi; dapat membuat akun.
+Pemilik project membuat akun Auth pertama melalui Dashboard, membuat satu team, lalu menetapkan akun tersebut sebagai ADMIN menggunakan SQL bootstrap di `SETUP.md`. Setelah itu nonaktifkan public sign-up.
+
+## Lima role resmi
+
+- `ADMIN`: dapat membuat akun dengan salah satu dari lima role.
+- `KA_SPPG`: hanya dapat membuat akun `ASLAP`.
 - `ASLAP`: asisten lapangan.
-- `KA_SPPG`: kepala SPPG; juga dapat membuat akun anggota.
 - `AG`: ahli gizi.
 - `AK`: akuntan.
 
-Akun baru mendapat peran awal `ASLAP`. ADMIN dapat menetapkan peran lain melalui proses pengelolaan akun yang aman. KA_SPPG boleh membuat akun, tetapi tidak otomatis mendapat kewenangan mengubah jabatan/peran akun. Tidak ada jenis akun relawan atau petugas tambahan di luar lima peran tersebut.
+Pemeriksaan role dilakukan di Edge Function, bukan hanya melalui tampilan. Pengguna biasa tidak dapat mengubah role, status aktif, atau `team_id` profil melalui browser.
 
-Hak akses rinci harus ditegakkan di server/database, bukan hanya dengan menyembunyikan tombol di browser.
+## Login dan data offline
 
+Aplikasi utama meminta URL Supabase dan anon/publishable key milik instansi saat pertama kali digunakan. Setelah login, database lokal IndexedDB dipisahkan berdasarkan project dan `team_id`. Laporan dan foto disimpan lokal terlebih dahulu, kemudian disinkronkan ke tabel `production_reports` dan bucket Storage privat `berkala-private` ketika online. Penghapusan laporan disinkronkan menggunakan `deleted_at` agar laporan yang dihapus tidak muncul kembali di perangkat lain.
 
-## Manajemen tim
-Skema juga menambahkan:
-- `teams`: kelompok kerja yang dibuat Admin instansi.
-- `team_members`: daftar anggota dan penanda pemimpin tim (`leader`) atau anggota (`member`).
-- Kebijakan RLS: anggota hanya dapat membaca keanggotaan dirinya; Admin instansi mengelola tim dan keanggotaannya.
+## Pengujian otomatis
 
-Contoh kelompok: Dapur, Persiapan, Pengolahan, Pemorsian/Pengemasan, Distribusi, dan Administrasi. Nama kelompok dapat dibuat sesuai kebutuhan tiap instansi.
+GitHub Actions menjalankan:
+- pemeriksaan sintaks JavaScript dan build APK Android;
+- verifikasi arsip dan tanda tangan debug APK;
+- pemeriksaan tipe Edge Function dengan Deno;
+- pengujian PostgreSQL dua tim untuk memastikan data, profil, keanggotaan, audit log, metadata foto, dan Storage tidak dapat dibaca/ditulis lintas tim;
+- pengujian agar update offline lama tidak menimpa versi cloud yang lebih baru.
 
-## Pembuatan akun anggota
-Akun anggota tidak dibuat dengan menyimpan password sendiri di tabel aplikasi. Integrasi UI harus memanggil Supabase Auth melalui fungsi server/Edge Function yang memeriksa sesi pemanggil dengan `berkala_can_create_accounts()`. Hanya `ADMIN` dan `KA_SPPG` aktif yang boleh membuat akun. Fungsi server membuat akun dengan Auth Admin API, lalu trigger database membuat profil dengan role awal `ASLAP`. Perubahan role tetap kewenangan `ADMIN`. Jangan pernah menerima role dari input pengguna tanpa validasi server. Service-role key hanya boleh berada di server/Edge Function, tidak pernah di browser atau APK.
-
-Catatan: skema tim adalah lapisan database awal. UI untuk mengelola tim belum dipasang.
-
-## Panel pembuatan akun
-- Buka `akun.html` dari menu Pengaturan.
-- Login menggunakan akun ADMIN atau KA SPPG yang sudah dibuat dan diberi role melalui langkah bootstrap.
-- ADMIN dapat memilih salah satu dari lima role resmi.
-- KA SPPG hanya dapat membuat akun baru dengan role `ASLAP`; server memaksa role ini meskipun permintaan browser dimodifikasi.
-- Password awal minimal 10 karakter dan diproses oleh Supabase Auth, bukan disimpan dalam tabel profil.
-- Pembuatan akun dicatat ke `audit_logs`.
-- Edge Function memverifikasi JWT dan memeriksa role/active dari database sebelum memakai Auth Admin API.
-
-Penting: halaman panel ini membuat akun Auth, tetapi belum mengintegrasikan login dan pembatasan akses pada seluruh layar pencatatan. Jangan menganggap seluruh data produksi sudah terlindungi oleh login sampai integrasi aplikasi utama dan RLS tabel produksi selesai diuji.
+Pengujian CI tidak menggantikan uji akhir pada project Supabase pelanggan. Sebelum digunakan operasional, pemilik project tetap harus menjalankan migrasi, deploy Edge Function, membuat ADMIN pertama, dan menguji login serta sinkronisasi pada project miliknya.
