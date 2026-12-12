@@ -4,6 +4,7 @@
 // Never expose the service-role key to the browser.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { resolveAccountRole } from "./roles.ts";
 
 const allowedOrigins = (Deno.env.get("ALLOWED_ORIGIN") || "")
   .split(",").map((value) => value.trim()).filter(Boolean);
@@ -77,7 +78,6 @@ Deno.serve(async (req) => {
   const email = String(input.email || "").trim().toLowerCase();
   const password = String(input.password || "");
   const requestedRole = String(input.role || "ASLAP").toUpperCase();
-  const allowedRoles = ["ADMIN", "ASLAP", "KA_SPPG", "AG", "AK"];
 
   if (fullName.length < 2 || fullName.length > 100) {
     return reply(400, { error: "Nama harus berisi 2–100 karakter." }, req);
@@ -88,12 +88,11 @@ Deno.serve(async (req) => {
   if (password.length < 10 || password.length > 72) {
     return reply(400, { error: "Password awal harus 10–72 karakter." }, req);
   }
-  if (!allowedRoles.includes(requestedRole)) {
-    return reply(400, { error: "Jabatan akun tidak dikenal." }, req);
+  // The helper enforces the five-role allow-list and KA_SPPG restriction.
+  const assignedRole = resolveAccountRole(caller.role, requestedRole);
+  if (!assignedRole) {
+    return reply(400, { error: "Jabatan akun tidak dikenal atau tidak diizinkan." }, req);
   }
-
-  // ADMIN may choose any of the five roles. KA_SPPG can only create ASLAP.
-  const assignedRole = caller.role === "ADMIN" ? requestedRole : "ASLAP";
   const { data: created, error: createError } = await adminClient.auth.admin.createUser({
     email,
     password,
