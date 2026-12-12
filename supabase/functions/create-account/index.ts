@@ -104,9 +104,13 @@ Deno.serve(async (req) => {
       return reply(500, { error: "Akun tidak dapat diselesaikan karena jabatan gagal disimpan." });
     }
   } else {
-    await adminClient.from("profiles")
+    const { error: profileUpdateError } = await adminClient.from("profiles")
       .update({ full_name: fullName, team_id: caller.team_id, updated_at: new Date().toISOString() })
       .eq("id", created.user.id);
+    if (profileUpdateError) {
+      await adminClient.auth.admin.deleteUser(created.user.id);
+      return reply(500, { error: "Profil akun gagal disiapkan." });
+    }
   }
 
   const { error: membershipError } = await adminClient.from("team_members").upsert({\n    team_id: caller.team_id, user_id: created.user.id, team_role: "member"\n  });\n  if (membershipError) {\n    await adminClient.auth.admin.deleteUser(created.user.id);\n    return reply(500, { error: "Akun tidak dapat ditambahkan ke tim. Pembuatan akun dibatalkan." });\n  }\n\n  await adminClient.from("audit_logs").insert({
