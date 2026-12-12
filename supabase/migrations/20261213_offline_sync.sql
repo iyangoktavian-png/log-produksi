@@ -15,6 +15,8 @@ create table if not exists public.production_reports (
   unique (team_id, report_date)
 );
 
+alter table public.production_reports add column if not exists deleted_at timestamptz;
+
 create index if not exists production_reports_team_date_idx
   on public.production_reports(team_id, report_date desc);
 
