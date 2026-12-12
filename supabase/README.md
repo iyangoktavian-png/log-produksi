@@ -39,7 +39,7 @@ Aplikasi utama meminta URL Supabase dan anon/publishable key milik instansi saat
 GitHub Actions menjalankan:
 - pemeriksaan sintaks JavaScript dan build APK Android;
 - verifikasi arsip dan tanda tangan debug APK;
-- pemeriksaan tipe Edge Function dengan Deno;
+- pemeriksaan tipe Edge Function dengan Deno dan unit test bahwa ADMIN dapat memilih lima role, KA SPPG selalu dipaksa menjadi ASLAP, dan role operasional tidak dapat membuat akun;
 - pengujian PostgreSQL dua tim untuk memastikan data, profil, keanggotaan, audit log, metadata foto, dan Storage tidak dapat dibaca/ditulis lintas tim;
 - pengujian agar update offline lama tidak menimpa versi cloud yang lebih baru.
 
