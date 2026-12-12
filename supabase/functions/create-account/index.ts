@@ -5,22 +5,31 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") || "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
+const allowedOrigins = (Deno.env.get("ALLOWED_ORIGIN") || "")
+  .split(",").map((value) => value.trim()).filter(Boolean);
 
-function reply(status: number, body: Record<string, unknown>) {
+function corsFor(req: Request): HeadersInit {
+  const origin = req.headers.get("Origin") || "";
+  const headers: HeadersInit = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  if (origin && allowedOrigins.includes(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
+}
+
+function reply(status: number, body: Record<string, unknown>, req: Request) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsFor(req), "Content-Type": "application/json" },
   });
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const origin = req.headers.get("Origin") || "";\n  if (origin && !allowedOrigins.includes(origin)) return new Response("Origin tidak diizinkan.", { status: 403 });\n  if (req.method === "OPTIONS") return new Response("ok", { headers: corsFor(req) });
   if (req.method !== "POST") return reply(405, { error: "Method tidak diizinkan." });
 
   const authHeader = req.headers.get("Authorization") || "";
