@@ -160,15 +160,14 @@ create or replace function public.berkala_keep_latest_report()
 returns trigger
 language plpgsql
 set search_path = public
-as $
+as $berkala$
 begin
   if old.updated_at > new.updated_at then
     return old;
   end if;
   return new;
 end;
-$;
-
+$berkala$;
 drop trigger if exists berkala_keep_latest_report_trigger on public.production_reports;
 create trigger berkala_keep_latest_report_trigger
 before update on public.production_reports
