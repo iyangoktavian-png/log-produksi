@@ -81,7 +81,7 @@ jobs:
           import re, subprocess, tempfile
           for html in [Path('index.html'), Path('akun.html')]:
               source=html.read_text()
-              for i, script in enumerate(re.findall(r'<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>', source, re.I)):
+              for i, script in enumerate(re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', source, re.I)):
                   if not script.strip(): continue
                   with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f:
                       f.write(script); name=f.name
