@@ -49,6 +49,12 @@ begin
   if n <> 0 then raise exception 'Team A can read Team B reports'; end if;
   select count(*) into n from public.profiles where team_id='22222222-2222-4222-8222-222222222222';
   if n <> 0 then raise exception 'Team A can read Team B profiles'; end if;
+  select count(*) into n from public.teams where id='22222222-2222-4222-8222-222222222222';
+  if n <> 0 then raise exception 'Team A can read Team B team record'; end if;
+  select count(*) into n from public.team_members where team_id='22222222-2222-4222-8222-222222222222';
+  if n <> 0 then raise exception 'Team A can read Team B memberships'; end if;
+  select count(*) into n from public.audit_logs where actor_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  if n <> 0 then raise exception 'Team A can read Team B audit logs'; end if;
   select count(*) into n from public.production_photos where team_id='22222222-2222-4222-8222-222222222222';
   if n <> 0 then raise exception 'Team A can read Team B photo metadata'; end if;
   select count(*) into n from storage.objects where bucket_id='berkala-private' and name like '22222222-%';
@@ -82,6 +88,12 @@ begin
   if n <> 0 then raise exception 'Team B can read Team A reports'; end if;
   select count(*) into n from public.profiles where team_id='11111111-1111-4111-8111-111111111111';
   if n <> 0 then raise exception 'Team B can read Team A profiles'; end if;
+  select count(*) into n from public.teams where id='11111111-1111-4111-8111-111111111111';
+  if n <> 0 then raise exception 'Team B can read Team A team record'; end if;
+  select count(*) into n from public.team_members where team_id='11111111-1111-4111-8111-111111111111';
+  if n <> 0 then raise exception 'Team B can read Team A memberships'; end if;
+  select count(*) into n from public.audit_logs where actor_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  if n <> 0 then raise exception 'Team B can read Team A audit logs'; end if;
   select count(*) into n from public.production_photos where team_id='11111111-1111-4111-8111-111111111111';
   if n <> 0 then raise exception 'Team B can read Team A photo metadata'; end if;
   select count(*) into n from storage.objects where bucket_id='berkala-private' and name like '11111111-%';
