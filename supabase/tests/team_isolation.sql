@@ -20,6 +20,26 @@ insert into public.production_reports(team_id,report_date,payload,updated_by) va
 ('11111111-1111-4111-8111-111111111111','2026-12-01','{"date":"2026-12-01","updatedAt":1000}','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
 ('22222222-2222-4222-8222-222222222222','2026-12-01','{"date":"2026-12-01","updatedAt":1000}','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 
+-- A stale offline write must not replace a newer cloud version.
+update public.production_reports
+set payload='{"date":"2026-12-01","updatedAt":1}',
+    updated_at='2000-01-01T00:00:00Z'
+where team_id='11111111-1111-4111-8111-111111111111'
+  and report_date='2026-12-01';
+
+do $stale$
+declare saved bigint;
+begin
+  select (payload->>'updatedAt')::bigint into saved
+  from public.production_reports
+  where team_id='11111111-1111-4111-8111-111111111111'
+    and report_date='2026-12-01';
+  if saved <> 1000 then
+    raise exception 'Stale offline update overwrote newer report';
+  end if;
+end;
+$stale$;
+
 insert into public.production_photos(id,team_id,report_date,storage_path,content_type,updated_by) values
 ('photo-team-a','11111111-1111-4111-8111-111111111111','2026-12-01','11111111-1111-4111-8111-111111111111/2026-12-01/photo-team-a.jpg','image/jpeg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
 ('photo-team-b','22222222-2222-4222-8222-222222222222','2026-12-01','22222222-2222-4222-8222-222222222222/2026-12-01/photo-team-b.jpg','image/jpeg','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
