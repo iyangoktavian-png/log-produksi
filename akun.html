@@ -61,7 +61,7 @@ button{border:0;border-radius:11px;min-height:46px;padding:10px 16px;font:inheri
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const cfg = window.BERKALA_CONFIG;
+  const cfg = (()=>{try{return JSON.parse(localStorage.getItem('berkala.public.config')||'null')||window.BERKALA_CONFIG}catch(e){return window.BERKALA_CONFIG}})();
   let supabase = null, currentRole = null;
   function status(message, kind="") {
     const el=$("status"); el.textContent=message; el.className="status"+(kind?" "+kind:"");
