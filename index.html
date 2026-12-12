@@ -1247,29 +1247,64 @@ async function berkalaDownloadPhotos(report){
  const {data:rows,error}=await client.from("production_photos").select("id,storage_path,content_type,updated_at").eq("team_id",team).eq("report_date",report.date);if(error)throw error;
  for(const row of rows||[]){if(await DB.get("photos",row.id))continue;const {data:blob,error:de}=await client.storage.from("berkala-private").download(row.storage_path);if(de)throw de;const rec={id:row.id,data:await berkalaBlobDataUrl(blob),w:0,h:0,date:report.date,createdAt:Date.parse(row.updated_at)||Date.now()};await DB.put("photos",rec);if(S.date===report.date)S.photos.set(row.id,rec)}
 }
+function reportTombstoneKey(date){return 'tombstone:'+date}
+async function removeCloudPhotos(date,client,team){
+ const {data:rows,error}=await client.from('production_photos').select('id,storage_path').eq('team_id',team).eq('report_date',date);if(error)throw error;
+ if(!rows?.length)return;
+ const paths=rows.map(x=>x.storage_path);const {error:storageError}=await client.storage.from('berkala-private').remove(paths);if(storageError)throw storageError;
+ const {error:metaError}=await client.from('production_photos').delete().eq('team_id',team).eq('report_date',date);if(metaError)throw metaError;
+}
+async function removeLocalReport(date,report){
+ const existing=report||await DB.get('reports',date);if(existing)await dropPhotos(photoIds(existing));
+ await DB.del('reports',date);
+ if(S.date===date){S.report=blankReport(date);S.photos=new Map();renderHarian();setSave('Laporan dihapus dari perangkat','ok')}
+}
+async function syncDeleteReport(tombstone){
+ const auth=window.BERKALA_AUTH,client=auth?.client,profile=auth?.profile,team=profile?.team_id;if(!navigator.onLine||!client||!team)return;
+ const date=tombstone.date,deletedAt=Number(tombstone.deletedAt||Date.now());
+ const {data:remote,error}=await client.from('production_reports').select('id,payload,updated_at,deleted_at').eq('team_id',team).eq('report_date',date).maybeSingle();if(error)throw error;
+ const remoteTime=Math.max(Number(remote?.payload?.updatedAt||0),Date.parse(remote?.updated_at)||0);
+ if(remote&&!remote.deleted_at&&remoteTime>deletedAt){await DB.put('reports',remote.payload);await DB.del('meta',reportTombstoneKey(date));await berkalaDownloadPhotos(remote.payload);return 'remote'}
+ if(remote?.deleted_at&&remoteTime>deletedAt){await DB.del('meta',reportTombstoneKey(date));await removeLocalReport(date);await removeCloudPhotos(date,client,team);return 'remote'}
+ const payload={date,deleted:true,updatedAt:deletedAt};
+ const {error:writeError}=await client.from('production_reports').upsert({team_id:team,report_date:date,payload,updated_by:profile.id,updated_at:new Date(deletedAt).toISOString(),deleted_at:new Date(deletedAt).toISOString()},{onConflict:'team_id,report_date'});if(writeError)throw writeError;
+ await removeCloudPhotos(date,client,team);await DB.del('meta',reportTombstoneKey(date));return 'deleted';
+}
 async function syncOneReport(report){
  const auth=window.BERKALA_AUTH,client=auth?.client,profile=auth?.profile;if(!navigator.onLine||!client||!profile?.team_id||!report)return;
  const team=profile.team_id,user=profile.id;
- const {data:remote,error:readError}=await client.from("production_reports").select("id,payload,updated_at").eq("team_id",team).eq("report_date",report.date).maybeSingle();if(readError)throw readError;
+ const {data:remote,error:readError}=await client.from('production_reports').select('id,payload,updated_at,deleted_at').eq('team_id',team).eq('report_date',report.date).maybeSingle();if(readError)throw readError;
  const localTime=Number(report.updatedAt||0),remoteTime=Math.max(Number(remote?.payload?.updatedAt||0),Date.parse(remote?.updated_at)||0);
- if(remote&&remoteTime>localTime){await DB.put("reports",remote.payload);await berkalaDownloadPhotos(remote.payload);return "remote"}
- for(const id of photoIds(report)){const photo=await DB.get("photos",id);if(!photo?.data){const {data:existing,error:checkError}=await client.from("production_photos").select("id").eq("id",id).eq("team_id",team).maybeSingle();if(checkError)throw checkError;if(!existing)throw new Error("Foto "+id+" tidak ditemukan di perangkat maupun cloud; laporan belum disinkronkan.");continue}const path=team+"/"+report.date+"/"+id+".jpg";const blob=berkalaPhotoBlob(photo.data);const {error:upError}=await client.storage.from("berkala-private").upload(path,blob,{contentType:"image/jpeg",upsert:true});if(upError)throw upError;
-  const {error:metaError}=await client.from("production_photos").upsert({id,team_id:team,report_date:report.date,storage_path:path,content_type:"image/jpeg",updated_by:user,updated_at:new Date(report.updatedAt||Date.now()).toISOString()},{onConflict:"id"});if(metaError)throw metaError;
+ if(remote&&remoteTime>localTime){
+  if(remote.deleted_at){await removeLocalReport(report.date,report);await removeCloudPhotos(report.date,client,team);await DB.put('meta',{key:reportTombstoneKey(report.date),value:{date:report.date,deletedAt:remoteTime}})}
+  else{await DB.put('reports',remote.payload);await berkalaDownloadPhotos(remote.payload)}
+  return 'remote';
  }
- const {error:writeError}=await client.from("production_reports").upsert({team_id:team,report_date:report.date,payload:report,updated_by:user,updated_at:new Date(report.updatedAt||Date.now()).toISOString()},{onConflict:"team_id,report_date"});if(writeError)throw writeError;return "local";
+ for(const id of photoIds(report)){const photo=await DB.get('photos',id);if(!photo?.data){const {data:existing,error:checkError}=await client.from('production_photos').select('id').eq('id',id).eq('team_id',team).maybeSingle();if(checkError)throw checkError;if(!existing)throw new Error('Foto '+id+' tidak ditemukan di perangkat maupun cloud; laporan belum disinkronkan.');continue}
+  const path=team+'/'+report.date+'/'+id+'.jpg';const blob=berkalaPhotoBlob(photo.data);const {error:upError}=await client.storage.from('berkala-private').upload(path,blob,{contentType:'image/jpeg',upsert:true});if(upError)throw upError;
+  const {error:metaError}=await client.from('production_photos').upsert({id,team_id:team,report_date:report.date,storage_path:path,content_type:'image/jpeg',updated_by:user,updated_at:new Date(report.updatedAt||Date.now()).toISOString()},{onConflict:'id'});if(metaError)throw metaError;
+ }
+ const {error:writeError}=await client.from('production_reports').upsert({team_id:team,report_date:report.date,payload:report,updated_by:user,updated_at:new Date(report.updatedAt||Date.now()).toISOString(),deleted_at:null},{onConflict:'team_id,report_date'});if(writeError)throw writeError;
+ await DB.del('meta',reportTombstoneKey(report.date));return 'local';
 }
 async function syncTeamData(){
- const auth=window.BERKALA_AUTH,client=auth?.client,team=auth?.profile?.team_id;if(!navigator.onLine||!client||!team)return;
- setSave("Memeriksa sinkronisasi…");
- const {data:remoteRows,error}=await client.from("production_reports").select("id,report_date,payload,updated_at").eq("team_id",team);if(error)throw error;
- const localRows=await DB.all("reports"),localByDate=new Map(localRows.map(r=>[r.date,r]));
- for(const row of remoteRows||[]){const local=localByDate.get(row.report_date),rt=Math.max(Number(row.payload?.updatedAt||0),Date.parse(row.updated_at)||0),lt=Number(local?.updatedAt||0);if(!local||rt>lt){await DB.put("reports",row.payload);await berkalaDownloadPhotos(row.payload)}else if(local){await syncOneReport(local)}}
+ const auth=window.BERKALA_AUTH,client=auth?.client,profile=auth?.profile,team=profile?.team_id;if(!navigator.onLine||!client||!team)return;
+ setSave('Memeriksa sinkronisasi…');
+ const metaRows=await DB.all('meta');const tombstones=metaRows.filter(x=>typeof x.key==='string'&&x.key.startsWith('tombstone:')).map(x=>x.value).filter(Boolean);
+ for(const tomb of tombstones)await syncDeleteReport(tomb);
+ const {data:remoteRows,error}=await client.from('production_reports').select('id,report_date,payload,updated_at,deleted_at').eq('team_id',team);if(error)throw error;
+ const localRows=await DB.all('reports'),localByDate=new Map(localRows.map(r=>[r.date,r]));
+ for(const row of remoteRows||[]){
+  const local=localByDate.get(row.report_date),rt=Math.max(Number(row.payload?.updatedAt||0),Date.parse(row.updated_at)||0),lt=Number(local?.updatedAt||0);
+  if(row.deleted_at){if(local&&lt>rt){await syncOneReport(local)}else{await removeLocalReport(row.report_date,local);await removeCloudPhotos(row.report_date,client,team);await DB.put('meta',{key:reportTombstoneKey(row.report_date),value:{date:row.report_date,deletedAt:rt}})}}
+  else if(!local||rt>lt){await DB.put('reports',row.payload);await DB.del('meta',reportTombstoneKey(row.report_date));await berkalaDownloadPhotos(row.payload)}
+  else if(local){await syncOneReport(local)}
+ }
  const remoteDates=new Set((remoteRows||[]).map(r=>r.report_date));
  for(const local of localRows){if(!remoteDates.has(local.date))await syncOneReport(local)}
- if(S.report){const fresh=await DB.get("reports",S.date);if(fresh&&Number(fresh.updatedAt||0)>Number(S.report.updatedAt||0)){S.report=normalize(fresh);S.photos=new Map();for(const id of photoIds(S.report)){const p=await DB.get("photos",id);if(p)S.photos.set(id,p)}renderHarian()}}
- setSave("Sinkronisasi selesai","ok");
+ if(S.report){const fresh=await DB.get('reports',S.date);if(fresh&&Number(fresh.updatedAt||0)>Number(S.report.updatedAt||0)){S.report=normalize(fresh);S.photos=new Map();for(const id of photoIds(S.report)){const p=await DB.get('photos',id);if(p)S.photos.set(id,p)}renderHarian()}}
+ setSave('Sinkronisasi selesai','ok');
 }
-
 /* ====== Mulai ====== */
 (async function init(){
   const auth=await window.BERKALA_AUTH_READY;
