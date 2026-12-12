@@ -86,6 +86,17 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    insert into public.production_photos(id,team_id,report_date,storage_path,content_type,updated_by)
+    values ('forbidden-photo-a','22222222-2222-4222-8222-222222222222','2026-12-02','22222222-2222-4222-8222-222222222222/2026-12-02/forbidden.jpg','image/jpeg',auth.uid());
+    raise exception 'Team A inserted Team B photo metadata unexpectedly';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.profiles set team_id='22222222-2222-4222-8222-222222222222' where id=auth.uid();
+    raise exception 'Team A changed its own team assignment unexpectedly';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     insert into storage.objects(bucket_id,name)
     values ('berkala-private','22222222-2222-4222-8222-222222222222/2026-12-02/forbidden.jpg');
     raise exception 'Team A inserted Team B storage object unexpectedly';
@@ -122,6 +133,17 @@ begin
     insert into public.production_reports(team_id,report_date,payload,updated_by)
     values ('11111111-1111-4111-8111-111111111111','2026-12-02','{}',auth.uid());
     raise exception 'Team B inserted Team A report unexpectedly';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.production_photos(id,team_id,report_date,storage_path,content_type,updated_by)
+    values ('forbidden-photo-b','11111111-1111-4111-8111-111111111111','2026-12-02','11111111-1111-4111-8111-111111111111/2026-12-02/forbidden.jpg','image/jpeg',auth.uid());
+    raise exception 'Team B inserted Team A photo metadata unexpectedly';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.profiles set team_id='11111111-1111-4111-8111-111111111111' where id=auth.uid();
+    raise exception 'Team B changed its own team assignment unexpectedly';
   exception when insufficient_privilege then null;
   end;
   begin
