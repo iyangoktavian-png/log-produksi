@@ -27,7 +27,9 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check account creation Edge Function
-        run: deno check supabase/functions/create-account/index.ts
+        run: |
+          deno check supabase/functions/create-account/index.ts
+          deno test supabase/functions/create-account/roles_test.ts
 
   rls-security-test:
     runs-on: ubuntu-latest
