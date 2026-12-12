@@ -513,8 +513,10 @@ function scheduleSave(){setSave('Menyimpan…');clearTimeout(S.saveT);S.saveT=se
 async function saveNow(){
   S.saveT=null;const r=S.report;if(!r)return;
   r.updatedAt=Date.now();if(!r.createdAt)r.createdAt=r.updatedAt;
-  try{await DB.put('reports',r);const d=new Date();setSave(`Tersimpan ${pad(d.getHours())}.${pad(d.getMinutes())}`,'ok')}
-  catch(e){setSave('Gagal menyimpan','err');toast('Gagal menyimpan. Penyimpanan perangkat mungkin penuh — buat backup lalu hapus laporan lama.',6000)}
+  try{await DB.put('reports',r);const d=new Date();
+    setSave(navigator.onLine&&window.BERKALA_AUTH?.client?'Tersimpan lokal · menyinkronkan…':`Tersimpan offline ${pad(d.getHours())}.${pad(d.getMinutes())}`,navigator.onLine?'':'ok');
+    if(navigator.onLine&&window.BERKALA_AUTH?.client)syncOneReport(r).then(()=>setSave('Tersinkron ke cloud','ok')).catch(e=>{console.warn('BERKALA sync',e);setSave('Tersimpan lokal · sinkronisasi tertunda','')});
+  }catch(e){setSave('Gagal menyimpan','err');toast('Gagal menyimpan. Penyimpanan perangkat mungkin penuh — buat backup lalu hapus laporan lama.',6000)}
 }
 async function flushSave(){if(S.saveT){clearTimeout(S.saveT);await saveNow()}}
 function touch(sec){scheduleSave();updateStatus();if(sec)derive(sec)}
