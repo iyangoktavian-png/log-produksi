@@ -661,6 +661,7 @@ const ACTS={
   prevday:()=>loadDate(addDays(S.date,-1)),
   nextday:()=>loadDate(addDays(S.date,1)),
   today:()=>loadDate(todayKey()),
+  syncnow:()=>{if(!navigator.onLine){toast('Internet belum tersedia. Data tetap tersimpan di perangkat.');return}syncTeamData().then(()=>toast('Sinkronisasi selesai.')).catch(e=>{console.warn('BERKALA manual sync',e);setSave('Tersimpan lokal · sinkronisasi tertunda','');toast('Sinkronisasi belum berhasil. Periksa koneksi dan konfigurasi Supabase.')})},
   add:b=>{const lp=b.dataset.list;getPath(S.report,lp).push(TPL[b.dataset.tpl]());const sec=sectionOf(lp);rerender(sec);touch();
     const items=$(`#sec-${sec} .sec-body`).querySelectorAll(b.dataset.tpl==='rincian'?`[data-bind^="${lp}."]`:`[data-bind^="${lp}."]:not([type=time])`);
     const ids=[...items];const last=b.dataset.tpl==='rincian'?ids[ids.length-3]:ids.filter(e=>e.dataset.bind.split('.').length===(lp.split('.').length+2)).pop();
@@ -1039,6 +1040,9 @@ async function renderPengaturan(){
   <div class="card stack"><div class="sub-h">Manajemen akun BERKALA</div>
     <p class="muted small" style="margin:0">ADMIN dan KA SPPG dapat membuka panel terpisah untuk membuat akun anggota. Fitur ini memerlukan konfigurasi Supabase instansi.</p>
     <a class="btn-primary" href="akun.html" style="text-decoration:none">Buka Kelola Akun ↗</a></div>
+  <div class="card stack"><div class="sub-h">Sinkronisasi data</div>
+    <p class="muted small" style="margin:0">Laporan dan foto disimpan di perangkat terlebih dahulu. Saat online, data dikirim ke project instansi yang sudah terhubung.</p>
+    <button type="button" class="btn-ghost" data-act="syncnow">Sinkronkan sekarang</button></div>
   <div class="card stack"><div class="sub-h">Kop laporan</div>${f('kop.judul','Judul dokumen')}${f('kop.program','Nama program')}${f('kop.sppg','Nama SPPG')}${f('kop.alamat','Alamat',{area:1})}<div class="grid2">${f('kop.telp','No. telepon')}${f('kop.kota','Kota (untuk tanda tangan)')}</div>${f('kop.email','Email')}</div>
   <div class="card stack"><div class="sub-h">Tanda tangan di PDF</div><div class="grid2">${f('ttd.disusunNama','Disusun oleh (nama)')}${f('ttd.disusunJabatan','Jabatan')}</div><div class="grid2">${f('ttd.mengetahuiNama','Mengetahui (nama)')}${f('ttd.mengetahuiJabatan','Jabatan')}</div></div>
   <div class="card stack"><div class="sub-h">Aset poster</div>
