@@ -1279,8 +1279,8 @@ async function syncTeamData(){
   if(DB.mem)toast('Penyimpanan browser tidak tersedia. Data hanya sementara — gunakan Backup sebelum menutup halaman.',8000);
   const h=location.hash.slice(1);if(TABS.includes(h)&&h!=='harian')showTab(h);
   getDownloads();loadAssets();
-  syncTeamData().catch(e=>console.warn('BERKALA initial sync',e));
-  window.addEventListener('online',()=>syncTeamData().catch(e=>console.warn('BERKALA online sync',e)));
+  const runSync=()=>syncTeamData().catch(e=>{console.warn('BERKALA sync',e);setSave('Tersimpan lokal · sinkronisasi tertunda','')});
+  runSync();window.addEventListener('online',runSync);
 })();
 </script>
 
