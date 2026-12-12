@@ -32,7 +32,7 @@ where id = 'UUID-AKUN-ADMIN';
 ```
 
 4. Matikan public sign-up setelah akun pertama dibuat; gunakan proses pembuatan akun dari panel BERKALA.
-5. Set secret Edge Function di project tersebut: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, dan `ALLOWED_ORIGIN`.
+5. Set secret Edge Function di project tersebut: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, dan `ALLOWED_ORIGIN`. Isi `ALLOWED_ORIGIN` dengan daftar origin persis yang dipisahkan koma, misalnya `https://iyangoktavian-png.github.io,https://appassets.androidplatform.net` (tambahkan origin hosting milik pelanggan jika berbeda). Endpoint menolak origin browser yang tidak terdaftar.
 6. Masukkan URL dan anon/publishable key project pelanggan ke konfigurasi aplikasi. Anon/publishable key boleh ada di aplikasi; service-role key tidak boleh.
 
 ## Batasan status saat ini
