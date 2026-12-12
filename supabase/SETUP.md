@@ -5,7 +5,7 @@
 - Jangan mengundang pengembang sebagai anggota project pelanggan.
 - Jangan pernah memasukkan `service_role` key ke APK, file konfigurasi publik, atau GitHub.
 - Jalankan berurutan: `supabase/schema.sql`, `supabase/migrations/20261212_team_isolation.sql`, lalu `supabase/migrations/20261213_offline_sync.sql` dan `supabase/migrations/20261214_report_tombstones.sql`.
-- Migrasi terakhir menyiapkan tabel laporan dan bucket foto privat dengan kebijakan RLS berdasarkan tim.
+- Migrasi `20261213_offline_sync.sql` menyiapkan tabel laporan dan bucket foto privat dengan kebijakan RLS berdasarkan tim.
 - Migrasi `20261214_report_tombstones.sql` menambahkan penanda penghapusan laporan. Jika project sudah pernah menjalankan migrasi 20261213 versi lama, jalankan juga migrasi baru ini agar penghapusan tersinkron.
 - Deploy Edge Function `create-account` dan set secret di project pelanggan.
 
