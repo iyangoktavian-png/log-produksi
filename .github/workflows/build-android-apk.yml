@@ -19,6 +19,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      BERKALA_KEYSTORE_BASE64: ${{ secrets.BERKALA_KEYSTORE_BASE64 }}
+      BERKALA_KEYSTORE_PASSWORD: ${{ secrets.BERKALA_KEYSTORE_PASSWORD }}
+      BERKALA_KEY_ALIAS: ${{ secrets.BERKALA_KEY_ALIAS }}
+      BERKALA_KEY_PASSWORD: ${{ secrets.BERKALA_KEY_PASSWORD }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -101,15 +106,10 @@ jobs:
           retention-days: 30
 
       - name: Prepare release signing key
-        if: ${{ secrets.BERKALA_KEYSTORE_BASE64 != '' && secrets.BERKALA_KEYSTORE_PASSWORD != '' && secrets.BERKALA_KEY_ALIAS != '' && secrets.BERKALA_KEY_PASSWORD != '' }}
-        env:
-          BERKALA_KEYSTORE_BASE64: ${{ secrets.BERKALA_KEYSTORE_BASE64 }}
+        if: ${{ env.BERKALA_KEYSTORE_BASE64 != '' && env.BERKALA_KEYSTORE_PASSWORD != '' && env.BERKALA_KEY_ALIAS != '' && env.BERKALA_KEY_PASSWORD != '' }}
         run: |
           echo "$BERKALA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/berkala-release.jks"
           echo "BERKALA_KEYSTORE_PATH=$RUNNER_TEMP/berkala-release.jks" >> "$GITHUB_ENV"
-          echo "BERKALA_KEYSTORE_PASSWORD=${{ secrets.BERKALA_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
-          echo "BERKALA_KEY_ALIAS=${{ secrets.BERKALA_KEY_ALIAS }}" >> "$GITHUB_ENV"
-          echo "BERKALA_KEY_PASSWORD=${{ secrets.BERKALA_KEY_PASSWORD }}" >> "$GITHUB_ENV"
 
       - name: Build signed release APK
         if: ${{ env.BERKALA_KEYSTORE_PATH != '' }}
