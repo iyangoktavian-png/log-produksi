@@ -154,4 +154,24 @@ using (team_id = public.berkala_my_team_id());
 grant select, insert, update, delete on public.production_photos to authenticated;
 revoke all on public.production_photos from anon;
 
+
+-- Reject stale client writes if another device has already synced a newer edit.
+create or replace function public.berkala_keep_latest_report()
+returns trigger
+language plpgsql
+set search_path = public
+as $
+begin
+  if old.updated_at > new.updated_at then
+    return old;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists berkala_keep_latest_report_trigger on public.production_reports;
+create trigger berkala_keep_latest_report_trigger
+before update on public.production_reports
+for each row execute function public.berkala_keep_latest_report();
+
 commit;
