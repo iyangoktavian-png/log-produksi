@@ -1181,6 +1181,37 @@ function posterBg(x,theme='black'){
       x.restore();
     }
   }
+  // Ilustrasi makanan tipis di area tepi, sesuai enam referensi dan tidak menutupi data.
+  const doodle=(cx,cy,s,type,color)=>{
+    x.save();x.translate(cx,cy);x.scale(s,s);x.strokeStyle=color;x.lineWidth=5;x.lineCap='round';x.lineJoin='round';x.beginPath();
+    if(type==='bento'){
+      rrPath(x,-54,-34,108,68,12);x.stroke();x.beginPath();x.moveTo(-16,-32);x.lineTo(-16,32);x.moveTo(20,-32);x.lineTo(20,32);x.stroke();
+      x.beginPath();x.ellipse(-35,-8,10,8,0,0,Math.PI*2);x.ellipse(4,-10,10,8,0,0,Math.PI*2);x.stroke();
+    }else if(type==='plate'){
+      x.arc(0,0,38,0,Math.PI*2);x.stroke();x.beginPath();x.arc(0,0,28,0,Math.PI*2);x.stroke();
+      x.beginPath();x.moveTo(-58,-28);x.lineTo(-58,28);x.moveTo(-68,-28);x.lineTo(-68,-8);x.moveTo(-48,-28);x.lineTo(-48,-8);x.moveTo(58,-28);x.quadraticCurveTo(76,0,58,28);x.lineTo(58,48);x.stroke();
+    }else if(type==='carrot'){
+      x.moveTo(-24,-25);x.quadraticCurveTo(8,-38,30,-20);x.quadraticCurveTo(20,20,0,55);x.quadraticCurveTo(-15,18,-24,-25);x.stroke();
+      x.beginPath();x.moveTo(-8,-25);x.quadraticCurveTo(-24,-58,-48,-56);x.moveTo(0,-26);x.quadraticCurveTo(2,-60,25,-70);x.moveTo(8,-22);x.quadraticCurveTo(42,-44,50,-38);x.stroke();
+      x.beginPath();x.moveTo(-12,0);x.lineTo(12,5);x.moveTo(-7,20);x.lineTo(7,24);x.stroke();
+    }else if(type==='fruit'){
+      x.arc(0,4,30,0,Math.PI*2);x.stroke();x.beginPath();x.moveTo(0,-26);x.quadraticCurveTo(3,-48,22,-50);x.quadraticCurveTo(18,-30,0,-26);x.stroke();
+      x.beginPath();x.ellipse(25,-37,17,8,-.5,0,Math.PI*2);x.stroke();
+    }else{
+      x.moveTo(-42,22);x.quadraticCurveTo(-8,-42,42,-12);x.quadraticCurveTo(12,45,-42,22);x.stroke();x.beginPath();x.moveTo(-30,16);x.quadraticCurveTo(0,0,30,-8);x.stroke();
+    }
+    x.restore();
+  };
+  if(theme==='blue'){
+    const c='rgba(255,174,105,.62)';
+    [[145,390,.72,'bento'],[PW2-150,390,.78,'fruit'],[145,PH2-510,.72,'carrot'],[PW2-150,PH2-520,.75,'plate'],[280,940,.55,'fruit'],[PW2-270,1000,.55,'leaf']].forEach(a=>doodle(a[0],a[1],a[2],a[3],c));
+  }else if(theme==='green'){
+    const c='rgba(157,125,76,.38)';
+    [[150,390,.72,'fruit'],[PW2-150,390,.72,'bento'],[150,1030,.68,'carrot'],[PW2-150,1080,.68,'plate'],[180,PH2-470,.62,'leaf'],[PW2-180,PH2-470,.62,'fruit']].forEach(a=>doodle(a[0],a[1],a[2],a[3],c));
+  }else{
+    const c='rgba(255,255,255,.48)';
+    [[150,390,.78,'leaf'],[PW2-150,390,.78,'leaf'],[150,980,.72,'plate'],[PW2-150,980,.72,'fruit'],[150,PH2-440,.78,'leaf'],[PW2-150,PH2-440,.78,'leaf']].forEach(a=>doodle(a[0],a[1],a[2],a[3],c));
+  }
   x.restore();
 }
 function posterHeader(x,A,theme){
