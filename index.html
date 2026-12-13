@@ -1238,7 +1238,7 @@ function posterMenu(r,A,theme){
   posterFooter(x,A);return c;
 }
 function posterGizi(r,A,cats,theme){
-  const [c,x]=newCanvas();posterBg(x,theme);posterHeader(x,A);
+  const [c,x]=newCanvas();posterBg(x,theme);posterHeader(x,A,theme);
   x.fillStyle=theme==='blue'?'#FFFFFF':PC.ink;fitFont(x,upDate(r.date),`700 $px ${FD}`,66,1000);x.fillText(upDate(r.date),140,360);
   photoFrame(x,A.fotoKiri,470,720,610,470,-4);photoFrame(x,A.fotoKanan,1125,760,640,490,3);
   const MX=60,MY=1110,MW=370,MH=600;posterCard(x,MX,MY,MW,MH,'l');
