@@ -455,7 +455,7 @@ function defaultSettings(){return{
     telp:'088232216404',email:'sppgyayasanfastabiqulkhairat@gmail.com',kota:'Brebes'},
   ttd:{disusunNama:'',disusunJabatan:'Administrasi SPPG',mengetahuiNama:'Haekal',mengetahuiJabatan:'Kepala SPPG'},
   foto:{maks:1280,kualitas:0.75,cap:true},
-  poster:{nama:'SPPG BREBES\nTONJONG TONJONG 02',handle:'sppgbrebestonjongtonjong'}
+  poster:{nama:'SPPG BREBES\nTONJONG TONJONG 02',handle:'sppgbrebestonjongtonjong',tema:'black'}
 }}
 function exampleReport(){
   const r=blankReport('2026-11-24');r.example=true;
@@ -716,7 +716,7 @@ document.addEventListener('click',async e=>{
 function onBind(e){
   const t=e.target;
   if(t.dataset.bind&&S.report){setPath(S.report,t.dataset.bind,t.value);touch(sectionOf(t.dataset.bind))}
-  else if(t.dataset.set){setPath(S.settings,t.dataset.set,t.type==='checkbox'?t.checked:(t.dataset.numeric?Number(t.value):t.value));saveSettingsSoon()}
+  else if(t.dataset.set){setPath(S.settings,t.dataset.set,t.type==='checkbox'?t.checked:(t.dataset.numeric?Number(t.value):t.value));saveSettingsSoon();if(t.dataset.set==='poster.tema'&&e.type==='change')genPosters()}
   else if(t.dataset.l){L[t.dataset.l]=t.type==='checkbox'?t.checked:t.value;if(e.type==='change'||t.type!=='date')updateLInfo()}
   else if(t.dataset.r){R[t.dataset.r]=t.value;drawRList()}
   else if(t.id==='dateInput'&&e.type==='change'&&t.value)loadDate(t.value);
@@ -1115,13 +1115,28 @@ function seeded(n){return()=>{n|=0;n=n+0x6D2B79F5|0;let t=Math.imul(n^n>>>15,1|n
 function rrPath(x,X,Y,W,H,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+H,r);x.arcTo(X+W,Y+H,X,Y+H,r);x.arcTo(X,Y+H,X,Y,r);x.arcTo(X,Y,X+W,Y,r);x.closePath()}
 function wrapC(x,text,maxW){const out=[];for(const para of String(text).split('\n')){const ws=para.split(/\s+/).filter(Boolean);let line='';for(const w of ws){const t=line?line+' '+w:w;if(x.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t}if(line)out.push(line)}return out}
 function fitFont(x,text,tpl,size,maxW,min=12){let s=size;x.font=tpl.replace('$',s);while(x.measureText(text).width>maxW&&s>min){s-=2;x.font=tpl.replace('$',s)}return s}
-function posterBg(x,blue){
-  const g=x.createLinearGradient(0,0,PW2,PH2);g.addColorStop(0,'#F3F3F3');g.addColorStop(.55,'#E3E3E3');g.addColorStop(1,'#D3D3D3');x.fillStyle=g;x.fillRect(0,0,PW2,PH2);
-  const rnd=seeded(7);
-  for(let i=0;i<1400;i++){const v=rnd()<.55?255:110;x.fillStyle=`rgba(${v},${v},${v},${(0.025+rnd()*0.05).toFixed(3)})`;const s=3+rnd()*46;x.fillRect(rnd()*PW2,rnd()*PH2,s,s*(.2+rnd()))}
+function posterBg(x,theme='black'){
+  const themes={
+    black:{top:'#171514',mid:'#302018',bottom:'#171514',accent:'#E98228',soft:'#F5B45A'},
+    blue:{top:'#07519A',mid:'#1476B9',bottom:'#063F82',accent:'#F5C928',soft:'#FFE58A'},
+    green:{top:'#123F32',mid:'#21634A',bottom:'#0C3028',accent:'#D9B64B',soft:'#F1D98A'}
+  };
+  const t=themes[theme]||themes.black;
+  const g=x.createLinearGradient(0,0,PW2,PH2);g.addColorStop(0,t.top);g.addColorStop(.52,t.mid);g.addColorStop(1,t.bottom);x.fillStyle=g;x.fillRect(0,0,PW2,PH2);
+  const glow=x.createRadialGradient(PW2*.5,PH2*.43,80,PW2*.5,PH2*.43,1120);glow.addColorStop(0,'rgba(255,255,255,.17)');glow.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=glow;x.fillRect(0,0,PW2,PH2);
+  const rnd=seeded(theme==='black'?7:theme==='blue'?17:27);
   x.save();x.lineCap='round';
-  for(let i=0;i<16;i++){x.strokeStyle=`rgba(255,255,255,${(.35+rnd()*.35).toFixed(2)})`;x.lineWidth=10+rnd()*30;const left=rnd()<.5;const cx=left?rnd()*260:PW2-rnd()*260,cy=200+rnd()*(PH2-400),r=60+rnd()*170;x.beginPath();x.arc(cx,cy,r,rnd()*6,rnd()*6+2.2);x.stroke()}
-  if(blue){for(let i=0;i<26;i++){x.strokeStyle=`rgba(${70+rnd()*30|0},${165+rnd()*30|0},${225},${(.45+rnd()*.35).toFixed(2)})`;x.lineWidth=14+rnd()*34;const cx=rnd()*PW2,cy=1280+rnd()*760,r=50+rnd()*150;x.beginPath();x.arc(cx,cy,r,rnd()*6,rnd()*6+2.6);x.stroke()}}
+  for(let i=0;i<30;i++){
+    const side=i%2===0, cx=side?(i%4<2?80:PW2-80):rnd()*PW2;
+    const cy=80+rnd()*(PH2-160),r=45+rnd()*210;
+    x.strokeStyle=i%3===0?'rgba(255,255,255,.10)':t.accent+'55';
+    x.lineWidth=5+rnd()*22;x.beginPath();x.arc(cx,cy,r,rnd()*6,rnd()*6+1.8);x.stroke();
+  }
+  for(let i=0;i<34;i++){
+    const px=rnd()*PW2,py=rnd()*PH2,s=4+rnd()*15;
+    x.fillStyle=i%2?t.accent+'99':t.soft+'88';
+    x.beginPath();x.arc(px,py,s,0,Math.PI*2);x.fill();
+  }
   x.restore();
 }
 function posterHeader(x,A){
@@ -1151,8 +1166,8 @@ function photoFrame(x,img,cx,cy,w,h,rot){
 const upDate=k=>{const d=parseKey(k);return `${d.toLocaleDateString('id-ID',{weekday:'long'})}, ${d.getDate()} ${d.toLocaleDateString('id-ID',{month:'long'}).toUpperCase()} ${d.getFullYear()}`};
 function newCanvas(){const c=document.createElement('canvas');c.width=PW2;c.height=PH2;return[c,c.getContext('2d')]}
 
-function posterMenu(r,A){
-  const [c,x]=newCanvas();posterBg(x,true);posterHeader(x,A);
+function posterMenu(r,A,theme){
+  const [c,x]=newCanvas();posterBg(x,theme);posterHeader(x,A);
   const m=A.maskot;let tx=800;
   if(m){const h=760;const w=Math.min(520,m.width*h/m.height);const hh=m.height*w/m.width;x.drawImage(m,560-w,330+(h-hh)/2,w,hh);tx=1040}
   x.textAlign='center';x.fillStyle=PC.navy;fitFont(x,'MENU',`400 $px ${FB}`,250,m?700:1000);x.fillText('MENU',tx,560);
@@ -1178,8 +1193,8 @@ function posterMenu(r,A){
   let xx=TX;for(let j=0;j<=cw.length;j++){x.beginPath();x.moveTo(xx,CY+130);x.lineTo(xx,CY+130+tableH);x.stroke();xx+=cw[j]||0}
   posterFooter(x,A);return c;
 }
-function posterGizi(r,A,cats){
-  const [c,x]=newCanvas();posterBg(x,false);posterHeader(x,A);
+function posterGizi(r,A,cats,theme){
+  const [c,x]=newCanvas();posterBg(x,theme);posterHeader(x,A);
   x.fillStyle=PC.ink;fitFont(x,upDate(r.date),`700 $px ${FD}`,66,1000);x.fillText(upDate(r.date),140,360);
   photoFrame(x,A.fotoKiri,470,720,610,470,-4);photoFrame(x,A.fotoKanan,1125,760,640,490,3);
   const MX=60,MY=1110,MW=370,MH=600;posterCard(x,MX,MY,MW,MH,'l');
@@ -1201,7 +1216,8 @@ async function genPosters(){
     const r=S.report;const ids=posterFotoIds(r);const li=async d=>{try{return d?await loadImg(d):null}catch(e){return null}};
     const P=S.settings.poster||{};
     const A={nama:P.nama,handle:P.handle,logoKiri:await li(S.assets.logoKiri?.data),logoKanan:await li(S.assets.logoKanan?.data),maskot:await li(S.assets.maskot?.data),fotoKiri:await li(S.photos.get(ids[0])?.data),fotoKanan:await li(S.photos.get(ids[1])?.data)};
-    const defs=[['Menu-MBG','Menu MBG Hari Ini',()=>posterMenu(r,A)],['Gizi-Balita-Bumil-Busui','Info Gizi Balita & Bumil Busui',()=>posterGizi(r,A,[['balita','Balita'],['bumil','Bumil Busui']])],['Gizi-Porsi-Kecil-Besar','Info Gizi Porsi Kecil & Besar',()=>posterGizi(r,A,[['kecil','Porsi Kecil'],['besar','Porsi Besar']])]];
+    const theme=['black','blue','green'].includes(P.tema)?P.tema:'black';
+    const defs=[['Menu-MBG','Menu MBG Hari Ini',()=>posterMenu(r,A,theme)],['Gizi-Balita-Bumil-Busui','Info Gizi Balita & Bumil Busui',()=>posterGizi(r,A,[['balita','Balita'],['bumil','Bumil Busui']],theme)],['Gizi-Porsi-Kecil-Besar','Info Gizi Porsi Kecil & Besar',()=>posterGizi(r,A,[['kecil','Porsi Kecil'],['besar','Porsi Besar']],theme)]];
     PG.items.forEach(it=>URL.revokeObjectURL(it.url));PG.items=[];
     for(const [slug,title,fn] of defs){const cv=fn();const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',0.92));PG.items.push({name:`Poster-${slug}-${r.date}.jpg`,title,blob,url:URL.createObjectURL(blob)})}
     if(S.date!==r.date)return;
@@ -1217,6 +1233,7 @@ function renderPosterPanel(){
     <ul class="chk">${chk(has(r.menu),'Menu hari ini')}${chk(gN===20,`Gramasi Balita, Bumil Busui, Porsi Kecil, Porsi Besar (${gN}/20 nilai)`)}${chk(pmN>0,`Tabel PM (${pmN} baris)`)}${chk(fk[0]&&fk[1],`Foto ompreng (${(fk[0]?1:0)+(fk[1]?1:0)}/2)`)}${chk(S.assets.logoKiri||S.assets.logoKanan,'Logo poster (atur di Pengaturan)')}</ul>
     <p class="muted small" style="margin:0">Poster dibuat dari isian tab Harian: menu (Header), tabel PM (Distribusi) dan nilai gizi (Gramasi). Ubah datanya di sana, poster ikut berubah.</p>
     <div class="row wrap-row"><button type="button" class="btn-ghost sm" data-act="tab" data-tab="harian">Buka laporan harian</button><button type="button" class="btn-ghost sm" data-act="tab" data-tab="pengaturan">Atur logo &amp; akun</button></div></div>
+  <div class="card stack"><div class="sub-h">Background poster</div><label class="fld"><span>Pilih background (format poster tetap sama)</span><select data-set="poster.tema"><option value="black" ${(S.settings.poster?.tema||'black')==='black'?'selected':''}>Hitam · Oranye</option><option value="blue" ${S.settings.poster?.tema==='blue'?'selected':''}>Biru · Kuning</option><option value="green" ${S.settings.poster?.tema==='green'?'selected':''}>Hijau · Emas</option></select></label><p class="muted small" style="margin:0">Pilihan ini hanya mengganti warna dan ornamen latar. Tata letak, ukuran, foto, logo, menu, tabel, dan informasi gizi tidak berubah.</p></div>
   <div class="card stack"><div class="sub-h">Foto ompreng di poster gizi</div><p class="muted small" style="margin:0">Foto tanpa cap waktu. Bila kosong, dipakai foto info menu porsi kecil dan porsi besar dari bagian Gramasi.</p>
     <div class="grid2"><div class="stack sm"><b class="small">Kiri · porsi kecil</b>${slot('posterFoto.kiri.foto',{poster:true})}</div><div class="stack sm"><b class="small">Kanan · porsi besar</b>${slot('posterFoto.kanan.foto',{poster:true})}</div></div></div>
   <div class="card stack"><div class="row wrap-row" style="justify-content:space-between"><div class="sub-h">Hasil poster</div><span class="muted small" id="pgStatus"></span></div>
