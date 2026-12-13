@@ -1117,25 +1117,69 @@ function wrapC(x,text,maxW){const out=[];for(const para of String(text).split('\
 function fitFont(x,text,tpl,size,maxW,min=12){let s=size;x.font=tpl.replace('$',s);while(x.measureText(text).width>maxW&&s>min){s-=2;x.font=tpl.replace('$',s)}return s}
 function posterBg(x,theme='black'){
   const themes={
-    black:{top:'#171514',mid:'#302018',bottom:'#171514',accent:'#E98228',soft:'#F5B45A'},
-    blue:{top:'#07519A',mid:'#1476B9',bottom:'#063F82',accent:'#F5C928',soft:'#FFE58A'},
-    green:{top:'#123F32',mid:'#21634A',bottom:'#0C3028',accent:'#D9B64B',soft:'#F1D98A'}
+    black:{top:'#171514',mid:'#211916',bottom:'#100F0E',accent:'#E98228',soft:'#F5B45A',line:'#F29A3D'},
+    blue:{top:'#07519A',mid:'#0874B9',bottom:'#06417F',accent:'#F5C928',soft:'#FFE58A',line:'#FFD34B'},
+    green:{top:'#123F32',mid:'#1C6349',bottom:'#0B3027',accent:'#D9B64B',soft:'#F1D98A',line:'#C9A64A'}
   };
   const t=themes[theme]||themes.black;
-  const g=x.createLinearGradient(0,0,PW2,PH2);g.addColorStop(0,t.top);g.addColorStop(.52,t.mid);g.addColorStop(1,t.bottom);x.fillStyle=g;x.fillRect(0,0,PW2,PH2);
-  const glow=x.createRadialGradient(PW2*.5,PH2*.43,80,PW2*.5,PH2*.43,1120);glow.addColorStop(0,'rgba(255,255,255,.17)');glow.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=glow;x.fillRect(0,0,PW2,PH2);
-  const rnd=seeded(theme==='black'?7:theme==='blue'?17:27);
-  x.save();x.lineCap='round';
-  for(let i=0;i<30;i++){
-    const side=i%2===0, cx=side?(i%4<2?80:PW2-80):rnd()*PW2;
-    const cy=80+rnd()*(PH2-160),r=45+rnd()*210;
-    x.strokeStyle=i%3===0?'rgba(255,255,255,.10)':t.accent+'55';
-    x.lineWidth=5+rnd()*22;x.beginPath();x.arc(cx,cy,r,rnd()*6,rnd()*6+1.8);x.stroke();
+  const g=x.createLinearGradient(0,0,PW2,PH2);
+  g.addColorStop(0,t.top);g.addColorStop(.48,t.mid);g.addColorStop(1,t.bottom);
+  x.fillStyle=g;x.fillRect(0,0,PW2,PH2);
+  const glow=x.createRadialGradient(PW2*.5,PH2*.45,80,PW2*.5,PH2*.45,1350);
+  glow.addColorStop(0,'rgba(255,255,255,.10)');glow.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=glow;x.fillRect(0,0,PW2,PH2);
+  x.save();x.lineCap='round';x.lineJoin='round';
+  // Ornamental corner ribbons inspired by the supplied poster references.
+  for(let k=0;k<3;k++){
+    x.strokeStyle=t.line+(k===0?'CC':k===1?'88':'55');x.lineWidth=18-k*5;
+    x.beginPath();x.moveTo(-120,260+k*82);
+    x.bezierCurveTo(160,250+k*45,90,40+k*70,360,-65+k*70);
+    x.bezierCurveTo(600,-140+k*70,660,90+k*50,900,20+k*55);x.stroke();
+    x.beginPath();x.moveTo(PW2+100,PH2-300-k*70);
+    x.bezierCurveTo(PW2-180,PH2-260-k*45,PW2-90,PH2-60-k*70,PW2-390,PH2+80-k*70);
+    x.bezierCurveTo(PW2-620,PH2+130-k*70,PW2-700,PH2-100-k*50,PW2-930,PH2-35-k*55);x.stroke();
   }
-  for(let i=0;i<34;i++){
-    const px=rnd()*PW2,py=rnd()*PH2,s=4+rnd()*15;
-    x.fillStyle=i%2?t.accent+'99':t.soft+'88';
-    x.beginPath();x.arc(px,py,s,0,Math.PI*2);x.fill();
+  // Fine geometric frame and small ornamental curls along the outer edge.
+  x.strokeStyle=t.accent+'99';x.lineWidth=5;
+  x.strokeRect(24,24,PW2-48,PH2-48);x.strokeRect(42,42,PW2-84,PH2-84);
+  for(const corner of [[55,55,1,1],[PW2-55,55,-1,1],[55,PH2-55,1,-1],[PW2-55,PH2-55,-1,-1]]){
+    const [cx,cy,sx,sy]=corner;
+    x.save();x.translate(cx,cy);x.scale(sx,sy);
+    for(let j=0;j<4;j++){x.beginPath();x.strokeStyle=t.soft+'AA';x.lineWidth=7-j;
+      x.arc(0,0,48+j*25,0.05,Math.PI*.82);x.stroke();}
+    x.beginPath();x.moveTo(0,0);x.bezierCurveTo(115,15,25,145,155,120);x.stroke();
+    x.restore();
+  }
+  // Botanical sprigs and produce motifs stay near the edges so the poster layout remains clear.
+  function leaf(cx,cy,ang,scale,color){
+    x.save();x.translate(cx,cy);x.rotate(ang);x.scale(scale,scale);
+    x.fillStyle=color;x.strokeStyle=t.soft+'CC';x.lineWidth=3;
+    x.beginPath();x.ellipse(0,0,23,58,0,0,Math.PI*2);x.fill();x.stroke();
+    x.strokeStyle='rgba(255,245,205,.65)';x.lineWidth=2;x.beginPath();x.moveTo(0,-48);x.lineTo(0,48);x.stroke();
+    x.restore();
+  }
+  function sprig(cx,cy,scale,flip){
+    x.save();x.translate(cx,cy);x.scale(scale*flip,scale);
+    x.strokeStyle=t.soft+'CC';x.lineWidth=9;x.beginPath();x.moveTo(0,95);x.quadraticCurveTo(65,10,8,-90);x.stroke();
+    for(let i=0;i<5;i++)leaf(22+(i%2)*22,55-i*34,(i%2?-.65:.65),.55,i%2?'#477B3B':'#6F9B45');
+    x.restore();
+  }
+  sprig(110,PH2-360,1.0,1);sprig(PW2-100,PH2-330,.95,-1);
+  sprig(100,420,.72,1);sprig(PW2-90,440,.75,-1);
+  // Stylised citrus and tomato accents at the corners.
+  function fruit(cx,cy,r,base){
+    x.save();x.fillStyle=base;x.strokeStyle=t.soft;x.lineWidth=7;
+    x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();x.stroke();
+    x.strokeStyle='rgba(255,245,205,.55)';x.lineWidth=4;
+    for(let a=0;a<6;a++){const q=a*Math.PI/3;x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(q)*r*.78,cy+Math.sin(q)*r*.78);x.stroke();}
+    x.fillStyle='#477B3B';x.beginPath();x.ellipse(cx+5,cy-r+2,12,25,-.6,0,Math.PI*2);x.fill();x.restore();
+  }
+  fruit(210,PH2-135,62,theme==='blue'?'#F2A52B':'#E9A12B');
+  fruit(PW2-210,PH2-145,52,'#C94732');
+  // Small decorative food/leaf silhouettes along the lower border.
+  for(let i=0;i<9;i++){
+    const xx=180+i*(PW2-360)/8, yy=PH2-70-(i%2)*28;
+    leaf(xx,yy,-.4+(i%3)*.35,.38,i%2?'#6C9C45':'#3D7B43');
   }
   x.restore();
 }
