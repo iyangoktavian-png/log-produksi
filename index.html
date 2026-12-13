@@ -1116,78 +1116,78 @@ function rrPath(x,X,Y,W,H,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+H
 function wrapC(x,text,maxW){const out=[];for(const para of String(text).split('\n')){const ws=para.split(/\s+/).filter(Boolean);let line='';for(const w of ws){const t=line?line+' '+w:w;if(x.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t}if(line)out.push(line)}return out}
 function fitFont(x,text,tpl,size,maxW,min=12){let s=size;x.font=tpl.replace('$',s);while(x.measureText(text).width>maxW&&s>min){s-=2;x.font=tpl.replace('$',s)}return s}
 function posterBg(x,theme='black'){
-  const themes={
-    black:{top:'#171514',mid:'#211916',bottom:'#100F0E',accent:'#E98228',soft:'#F5B45A',line:'#F29A3D'},
-    blue:{top:'#07519A',mid:'#0874B9',bottom:'#06417F',accent:'#F5C928',soft:'#FFE58A',line:'#FFD34B'},
-    green:{top:'#123F32',mid:'#1C6349',bottom:'#0B3027',accent:'#D9B64B',soft:'#F1D98A',line:'#C9A64A'}
-  };
-  const t=themes[theme]||themes.black;
-  const g=x.createLinearGradient(0,0,PW2,PH2);
-  g.addColorStop(0,t.top);g.addColorStop(.48,t.mid);g.addColorStop(1,t.bottom);
-  x.fillStyle=g;x.fillRect(0,0,PW2,PH2);
-  const glow=x.createRadialGradient(PW2*.5,PH2*.45,80,PW2*.5,PH2*.45,1350);
-  glow.addColorStop(0,'rgba(255,255,255,.10)');glow.addColorStop(1,'rgba(0,0,0,0)');
-  x.fillStyle=glow;x.fillRect(0,0,PW2,PH2);
-  x.save();x.lineCap='round';x.lineJoin='round';
-  // Ornamental corner ribbons inspired by the supplied poster references.
-  for(let k=0;k<3;k++){
-    x.strokeStyle=t.line+(k===0?'CC':k===1?'88':'55');x.lineWidth=18-k*5;
-    x.beginPath();x.moveTo(-120,260+k*82);
-    x.bezierCurveTo(160,250+k*45,90,40+k*70,360,-65+k*70);
-    x.bezierCurveTo(600,-140+k*70,660,90+k*50,900,20+k*55);x.stroke();
-    x.beginPath();x.moveTo(PW2+100,PH2-300-k*70);
-    x.bezierCurveTo(PW2-180,PH2-260-k*45,PW2-90,PH2-60-k*70,PW2-390,PH2+80-k*70);
-    x.bezierCurveTo(PW2-620,PH2+130-k*70,PW2-700,PH2-100-k*50,PW2-930,PH2-35-k*55);x.stroke();
-  }
-  // Fine geometric frame and small ornamental curls along the outer edge.
-  x.strokeStyle=t.accent+'99';x.lineWidth=5;
-  x.strokeRect(24,24,PW2-48,PH2-48);x.strokeRect(42,42,PW2-84,PH2-84);
-  for(const corner of [[55,55,1,1],[PW2-55,55,-1,1],[55,PH2-55,1,-1],[PW2-55,PH2-55,-1,-1]]){
-    const [cx,cy,sx,sy]=corner;
-    x.save();x.translate(cx,cy);x.scale(sx,sy);
-    for(let j=0;j<4;j++){x.beginPath();x.strokeStyle=t.soft+'AA';x.lineWidth=7-j;
-      x.arc(0,0,48+j*25,0.05,Math.PI*.82);x.stroke();}
-    x.beginPath();x.moveTo(0,0);x.bezierCurveTo(115,15,25,145,155,120);x.stroke();
+  const W=PW2,H=PH2;
+  x.save();
+  if(theme==='blue'){
+    const g=x.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'#101114');g.addColorStop(.52,'#1B1717');g.addColorStop(1,'#090B10');
+    x.fillStyle=g;x.fillRect(0,0,W,H);
+    const glow=x.createRadialGradient(W*.5,H*.39,40,W*.5,H*.39,1050);
+    glow.addColorStop(0,'rgba(255,116,25,.27)');glow.addColorStop(1,'rgba(255,116,25,0)');
+    x.fillStyle=glow;x.fillRect(0,0,W,H);
+    x.save();x.translate(W*.5,H*.42);
+    for(let i=0;i<28;i++){const a=i*Math.PI*2/28;x.strokeStyle='rgba(255,119,25,.25)';x.lineWidth=i%2?10:20;x.beginPath();x.moveTo(Math.cos(a)*220,Math.sin(a)*220);x.lineTo(Math.cos(a)*1180,Math.sin(a)*1180);x.stroke()}
     x.restore();
-  }
-  // Botanical sprigs and produce motifs stay near the edges so the poster layout remains clear.
-  function leaf(cx,cy,ang,scale,color){
-    x.save();x.translate(cx,cy);x.rotate(ang);x.scale(scale,scale);
-    x.fillStyle=color;x.strokeStyle=t.soft+'CC';x.lineWidth=3;
-    x.beginPath();x.ellipse(0,0,23,58,0,0,Math.PI*2);x.fill();x.stroke();
-    x.strokeStyle='rgba(255,245,205,.65)';x.lineWidth=2;x.beginPath();x.moveTo(0,-48);x.lineTo(0,48);x.stroke();
+    x.strokeStyle='rgba(242,128,35,.22)';x.lineWidth=5;
+    const hex=54;
+    for(let row=-1;row<Math.ceil(H/(hex*1.72))+1;row++)for(let col=-1;col<Math.ceil(W/(hex*1.5))+1;col++){
+      const cx=col*hex*1.5+(row%2)*hex*.75,cy=row*hex*1.72;
+      if(cx>250&&cx<W-250&&cy>260&&cy<H-260)continue;
+      x.beginPath();for(let k=0;k<6;k++){const a=Math.PI/3*k;x.lineTo(cx+hex*Math.cos(a),cy+hex*Math.sin(a))}x.closePath();x.stroke();
+    }
+    x.strokeStyle='#F07820';x.lineWidth=34;x.beginPath();x.moveTo(-80,180);x.lineTo(280,-80);x.lineTo(600,-80);x.stroke();
+    x.beginPath();x.moveTo(W+80,H-170);x.lineTo(W-280,H+80);x.lineTo(W-600,H+80);x.stroke();
+    x.strokeStyle='rgba(255,177,104,.45)';x.lineWidth=7;x.lineCap='round';
+    for(const [cx,cy] of [[170,470],[W-170,430],[170,H-520],[W-180,H-500]]){
+      x.beginPath();x.ellipse(cx,cy,42,25,-.3,0,Math.PI*2);x.stroke();
+      x.beginPath();x.moveTo(cx-8,cy-8);x.quadraticCurveTo(cx+45,cy-85,cx+70,cy-110);x.stroke();
+      x.beginPath();x.arc(cx+78,cy-115,15,0,Math.PI*2);x.stroke();
+    }
+  }else if(theme==='green'){
+    const g=x.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'#FFE7A5');g.addColorStop(.48,'#FFF5D5');g.addColorStop(.78,'#D8F0D9');g.addColorStop(1,'#43BDB9');
+    x.fillStyle=g;x.fillRect(0,0,W,H);
+    const glow=x.createRadialGradient(W*.5,0,30,W*.5,0,1250);
+    glow.addColorStop(0,'rgba(255,255,255,.72)');glow.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=glow;x.fillRect(0,0,W,H);
+    x.save();x.translate(W*.5,0);
+    for(let i=0;i<18;i++){const a=-Math.PI*.92+i*Math.PI*1.84/17;x.fillStyle='rgba(255,190,85,.12)';x.beginPath();x.moveTo(0,0);x.arc(0,0,1450,a,a+.055);x.closePath();x.fill()}
     x.restore();
-  }
-  function sprig(cx,cy,scale,flip){
-    x.save();x.translate(cx,cy);x.scale(scale*flip,scale);
-    x.strokeStyle=t.soft+'CC';x.lineWidth=9;x.beginPath();x.moveTo(0,95);x.quadraticCurveTo(65,10,8,-90);x.stroke();
-    for(let i=0;i<5;i++)leaf(22+(i%2)*22,55-i*34,(i%2?-.65:.65),.55,i%2?'#477B3B':'#6F9B45');
-    x.restore();
-  }
-  sprig(110,PH2-360,1.0,1);sprig(PW2-100,PH2-330,.95,-1);
-  sprig(100,420,.72,1);sprig(PW2-90,440,.75,-1);
-  // Stylised citrus and tomato accents at the corners.
-  function fruit(cx,cy,r,base){
-    x.save();x.fillStyle=base;x.strokeStyle=t.soft;x.lineWidth=7;
-    x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();x.stroke();
-    x.strokeStyle='rgba(255,245,205,.55)';x.lineWidth=4;
-    for(let a=0;a<6;a++){const q=a*Math.PI/3;x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(q)*r*.78,cy+Math.sin(q)*r*.78);x.stroke();}
-    x.fillStyle='#477B3B';x.beginPath();x.ellipse(cx+5,cy-r+2,12,25,-.6,0,Math.PI*2);x.fill();x.restore();
-  }
-  fruit(210,PH2-135,62,theme==='blue'?'#F2A52B':'#E9A12B');
-  fruit(PW2-210,PH2-145,52,'#C94732');
-  // Small decorative food/leaf silhouettes along the lower border.
-  for(let i=0;i<9;i++){
-    const xx=180+i*(PW2-360)/8, yy=PH2-70-(i%2)*28;
-    leaf(xx,yy,-.4+(i%3)*.35,.38,i%2?'#6C9C45':'#3D7B43');
+    x.strokeStyle='rgba(154,125,75,.28)';x.lineWidth=7;x.lineCap='round';
+    for(const [cx,cy,s] of [[150,420,1],[W-150,430,1],[160,1050,.8],[W-160,1120,.8],[170,H-500,1],[W-160,H-520,1]]){
+      x.beginPath();x.arc(cx,cy,35*s,0,Math.PI*2);x.stroke();
+      x.beginPath();x.moveTo(cx,cy-32*s);x.quadraticCurveTo(cx+70*s,cy-100*s,cx+82*s,cy-145*s);x.stroke();
+      x.beginPath();x.ellipse(cx+66*s,cy-85*s,18*s,36*s,-.7,0,Math.PI*2);x.stroke();
+      x.beginPath();x.moveTo(cx-50*s,cy+55*s);x.quadraticCurveTo(cx,cy+5*s,cx+48*s,cy+55*s);x.stroke();
+    }
+    for(let i=0;i<4;i++){x.beginPath();x.moveTo(-80,H-210+i*38);x.bezierCurveTo(360,H-410+i*30,620,H+30+i*28,1040,H-130+i*25);x.bezierCurveTo(1280,H-230+i*25,1450,H-30+i*25,W+80,H-155+i*30);x.strokeStyle=i%2?'rgba(255,255,255,.72)':'rgba(23,165,166,.45)';x.lineWidth=24-i*4;x.stroke()}
+  }else{
+    const g=x.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'#E5E5E5');g.addColorStop(.5,'#F3F3F3');g.addColorStop(1,'#DADADA');
+    x.fillStyle=g;x.fillRect(0,0,W,H);
+    const rnd=seeded(20261213);
+    for(let i=0;i<1800;i++){const px=rnd()*W,py=rnd()*H,rad=2+rnd()*9;x.fillStyle=rnd()>.5?'rgba(255,255,255,.12)':'rgba(110,110,110,.035)';x.beginPath();x.arc(px,py,rad,0,Math.PI*2);x.fill()}
+    x.lineCap='round';x.lineJoin='round';
+    for(let side=0;side<2;side++){
+      x.save();if(side){x.translate(W,0);x.scale(-1,1)}
+      for(let i=0;i<7;i++){
+        const yy=180+i*255;
+        x.strokeStyle=i%2?'rgba(255,255,255,.68)':'rgba(255,255,255,.48)';x.lineWidth=13-i*.7;
+        x.beginPath();x.moveTo(-100,yy+160);x.bezierCurveTo(170,yy+110,20,yy-130,260,yy-90);x.bezierCurveTo(420,yy-55,300,yy+100,180,yy+75);x.stroke();
+        x.beginPath();x.moveTo(-60,yy+220);x.bezierCurveTo(100,yy+300,260,yy+220,320,yy+310);x.stroke();
+      }
+      x.strokeStyle='rgba(125,190,205,.24)';x.lineWidth=12;
+      for(let i=0;i<5;i++){x.beginPath();x.arc(40,H-520+i*70,170+i*28,-1.2,1.25);x.stroke()}
+      x.restore();
+    }
   }
   x.restore();
 }
-function posterHeader(x,A){
+function posterHeader(x,A,theme){
   let lx=120;const ty=110,h=150;
   if(A.logoKiri){const im=A.logoKiri;const w=Math.min(420,im.width*h/im.height);const hh=im.height*w/im.width;x.drawImage(im,lx,ty+(h-hh)/2,w,hh);lx+=w+30}
   x.fillStyle=PC.gold;for(const dx of [0,40]){x.beginPath();x.moveTo(lx+dx+44,ty);x.lineTo(lx+dx+72,ty);x.lineTo(lx+dx+28,ty+h);x.lineTo(lx+dx,ty+h);x.closePath();x.fill()}
-  lx+=140;x.fillStyle=PC.ink;x.font=`700 38px ${FA}`;
+  lx+=140;x.fillStyle=theme==='blue'?'#FFFFFF':PC.ink;x.font=`700 38px ${FA}`;
   const lines=wrapC(x,String(A.nama||'').toUpperCase(),A.logoKanan?560:900).slice(0,3);const y0=ty+h/2-(lines.length-1)*23+13;lines.forEach((l,i)=>x.fillText(l,lx,y0+i*46));
   if(A.logoKanan){const im=A.logoKanan;const s=Math.min(400/im.width,240/im.height);x.drawImage(im,PW2-110-im.width*s,70,im.width*s,im.height*s)}
 }
@@ -1211,7 +1211,7 @@ const upDate=k=>{const d=parseKey(k);return `${d.toLocaleDateString('id-ID',{wee
 function newCanvas(){const c=document.createElement('canvas');c.width=PW2;c.height=PH2;return[c,c.getContext('2d')]}
 
 function posterMenu(r,A,theme){
-  const [c,x]=newCanvas();posterBg(x,theme);posterHeader(x,A);
+  const [c,x]=newCanvas();posterBg(x,theme);posterHeader(x,A,theme);
   const m=A.maskot;let tx=800;
   if(m){const h=760;const w=Math.min(520,m.width*h/m.height);const hh=m.height*w/m.width;x.drawImage(m,560-w,330+(h-hh)/2,w,hh);tx=1040}
   x.textAlign='center';x.fillStyle=PC.navy;fitFont(x,'MENU',`400 $px ${FB}`,250,m?700:1000);x.fillText('MENU',tx,560);
@@ -1239,7 +1239,7 @@ function posterMenu(r,A,theme){
 }
 function posterGizi(r,A,cats,theme){
   const [c,x]=newCanvas();posterBg(x,theme);posterHeader(x,A);
-  x.fillStyle=PC.ink;fitFont(x,upDate(r.date),`700 $px ${FD}`,66,1000);x.fillText(upDate(r.date),140,360);
+  x.fillStyle=theme==='blue'?'#FFFFFF':PC.ink;fitFont(x,upDate(r.date),`700 $px ${FD}`,66,1000);x.fillText(upDate(r.date),140,360);
   photoFrame(x,A.fotoKiri,470,720,610,470,-4);photoFrame(x,A.fotoKanan,1125,760,640,490,3);
   const MX=60,MY=1110,MW=370,MH=600;posterCard(x,MX,MY,MW,MH,'l');
   x.fillStyle=PC.ink;x.font=`700 100px ${FD}`;x.fillText('Menu',MX+40,MY+125);
@@ -1277,7 +1277,7 @@ function renderPosterPanel(){
     <ul class="chk">${chk(has(r.menu),'Menu hari ini')}${chk(gN===20,`Gramasi Balita, Bumil Busui, Porsi Kecil, Porsi Besar (${gN}/20 nilai)`)}${chk(pmN>0,`Tabel PM (${pmN} baris)`)}${chk(fk[0]&&fk[1],`Foto ompreng (${(fk[0]?1:0)+(fk[1]?1:0)}/2)`)}${chk(S.assets.logoKiri||S.assets.logoKanan,'Logo poster (atur di Pengaturan)')}</ul>
     <p class="muted small" style="margin:0">Poster dibuat dari isian tab Harian: menu (Header), tabel PM (Distribusi) dan nilai gizi (Gramasi). Ubah datanya di sana, poster ikut berubah.</p>
     <div class="row wrap-row"><button type="button" class="btn-ghost sm" data-act="tab" data-tab="harian">Buka laporan harian</button><button type="button" class="btn-ghost sm" data-act="tab" data-tab="pengaturan">Atur logo &amp; akun</button></div></div>
-  <div class="card stack"><div class="sub-h">Background poster</div><label class="fld"><span>Pilih background (format poster tetap sama)</span><select data-set="poster.tema"><option value="black" ${(S.settings.poster?.tema||'black')==='black'?'selected':''}>Hitam · Oranye</option><option value="blue" ${S.settings.poster?.tema==='blue'?'selected':''}>Biru · Kuning</option><option value="green" ${S.settings.poster?.tema==='green'?'selected':''}>Hijau · Emas</option></select></label><p class="muted small" style="margin:0">Pilihan ini hanya mengganti warna dan ornamen latar. Tata letak, ukuran, foto, logo, menu, tabel, dan informasi gizi tidak berubah.</p></div>
+  <div class="card stack"><div class="sub-h">Background poster</div><label class="fld"><span>Pilih background (format poster tetap sama)</span><select data-set="poster.tema"><option value="black" ${(S.settings.poster?.tema||'black')==='black'?'selected':''} >Abu-abu elegan · Ornamen putih</option><option value="blue" ${S.settings.poster?.tema==='blue'?'selected':''} >Hitam · Oranye modern</option><option value="green" ${S.settings.poster?.tema==='green'?'selected':''} >Kuning pastel · Toska</option></select></label><p class="muted small" style="margin:0">Pilih salah satu dari 3 background sesuai referensi. Tata letak, ukuran, foto, logo, menu, tabel, dan informasi gizi tetap sama.</p></div>
   <div class="card stack"><div class="sub-h">Foto ompreng di poster gizi</div><p class="muted small" style="margin:0">Foto tanpa cap waktu. Bila kosong, dipakai foto info menu porsi kecil dan porsi besar dari bagian Gramasi.</p>
     <div class="grid2"><div class="stack sm"><b class="small">Kiri · porsi kecil</b>${slot('posterFoto.kiri.foto',{poster:true})}</div><div class="stack sm"><b class="small">Kanan · porsi besar</b>${slot('posterFoto.kanan.foto',{poster:true})}</div></div></div>
   <div class="card stack"><div class="row wrap-row" style="justify-content:space-between"><div class="sub-h">Hasil poster</div><span class="muted small" id="pgStatus"></span></div>
