@@ -6,8 +6,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolveAccountRole } from "./roles.ts";
 
-const allowedOrigins = (Deno.env.get("ALLOWED_ORIGIN") || "")
-  .split(",").map((value) => value.trim()).filter(Boolean);
+// Exact origins used by the hosted app and the Android WebViewAssetLoader.
+const allowedOrigins = [
+  "https://iyangoktavian-png.github.io",
+  "https://appassets.androidplatform.net",
+  ...(Deno.env.get("ALLOWED_ORIGIN") || "")
+    .split(",").map((value) => value.trim()).filter(Boolean),
+].filter((value, index, all) => all.indexOf(value) === index);
 
 function corsFor(req: Request): Record<string, string> {
   const origin = req.headers.get("Origin") || "";
@@ -41,7 +46,7 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !anonKey || !serviceKey || allowedOrigins.length === 0) {
+  if (!supabaseUrl || !anonKey || !serviceKey) {
     return reply(500, { error: "Konfigurasi server belum lengkap." }, req);
   }
 
