@@ -144,22 +144,26 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    private class BerkalaAndroidBridge {
+    public final class BerkalaAndroidBridge {
         @JavascriptInterface
         public void savePdf(String base64, String fileName) {
             try {
                 pendingPdfBytes = Base64.decode(base64, Base64.DEFAULT);
+                if (pendingPdfBytes == null || pendingPdfBytes.length == 0) {
+                    throw new IllegalArgumentException("PDF kosong.");
+                }
                 pendingPdfName = safePdfName(fileName);
                 runOnUiThread(() -> {
+                    Toast.makeText(MainActivity.this, "Membuka lokasi penyimpanan PDF…", Toast.LENGTH_SHORT).show();
                     Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType("application/pdf");
                     intent.putExtra(Intent.EXTRA_TITLE, pendingPdfName);
                     try {
                         startActivityForResult(intent, SAVE_PDF_REQUEST);
-                    } catch (ActivityNotFoundException e) {
+                    } catch (ActivityNotFoundException | SecurityException e) {
                         pendingPdfBytes = null;
-                        Toast.makeText(MainActivity.this, "Tidak ada aplikasi penyimpanan file.", Toast.LENGTH_LONG).show();
+                        Toast.makeText(MainActivity.this, "Jendela penyimpanan tidak dapat dibuka: " + e.getMessage(), Toast.LENGTH_LONG).show();
                     }
                 });
             } catch (IllegalArgumentException e) {
