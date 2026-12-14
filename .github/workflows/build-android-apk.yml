@@ -96,7 +96,7 @@ jobs:
 
       - name: Install Gradle
         run: |
-          curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
           unzip -q /tmp/gradle.zip -d /tmp
           echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
 
@@ -107,12 +107,12 @@ jobs:
           cp ../index.html app/src/main/assets/index.html
           cp ../akun.html app/src/main/assets/akun.html
           printf 'window.BERKALA_CONFIG = {supabaseUrl: "", supabaseAnonKey: ""};\\n' > app/src/main/assets/berkala-config.js
-          curl -fsSL https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js -o app/src/main/assets/libs/supabase.js
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js -o app/src/main/assets/libs/supabase.js
           sed -i 's#https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js#libs/supabase.js#' app/src/main/assets/akun.html
           sed -i 's#https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js#libs/supabase.js#' app/src/main/assets/index.html
-          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js -o app/src/main/assets/libs/jspdf.umd.min.js
-          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js -o app/src/main/assets/libs/pdf.min.js
-          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js -o app/src/main/assets/libs/pdf.worker.min.js
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js -o app/src/main/assets/libs/jspdf.umd.min.js
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js -o app/src/main/assets/libs/pdf.min.js
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js -o app/src/main/assets/libs/pdf.worker.min.js
           python - <<'PY'
           from pathlib import Path
           p=Path('app/src/main/assets/index.html')
