@@ -29,11 +29,13 @@ import java.io.OutputStream;
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int SAVE_PDF_REQUEST = 1002;
+    private static final int CAMERA_CAPTURE_REQUEST = 1003;
     private WebView webView;
     private WebViewAssetLoader assetLoader;
     private ValueCallback<Uri[]> uploadMessage;
     private byte[] pendingPdfBytes;
     private String pendingPdfName = "Laporan-BERKALA.pdf";
+    private Uri pendingCameraUri;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -79,11 +81,35 @@ public class MainActivity extends Activity {
                 }
                 uploadMessage = filePathCallback;
                 try {
+                    if (filePathParamsWantsCamera(fileChooserParams)) {
+                        Intent camera = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+                        if (camera.resolveActivity(getPackageManager()) != null) {
+                            File cameraDir = new File(getCacheDir(), "berkala-camera");
+                            if (!cameraDir.exists() && !cameraDir.mkdirs()) {
+                                throw new IllegalStateException("Tidak dapat menyiapkan penyimpanan foto.");
+                            }
+                            File photo = File.createTempFile("berkala-camera-", ".jpg", cameraDir);
+                            pendingCameraUri = FileProvider.getUriForFile(
+                                MainActivity.this, getPackageName() + ".fileprovider", photo
+                            );
+                            camera.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, pendingCameraUri);
+                            camera.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                            startActivityForResult(camera, CAMERA_CAPTURE_REQUEST);
+                            return true;
+                        }
+                    }
                     Intent intent = fileChooserParams.createIntent();
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                     return true;
                 } catch (ActivityNotFoundException e) {
                     uploadMessage = null;
+                    pendingCameraUri = null;
+                    Toast.makeText(MainActivity.this, "Kamera atau pemilih foto tidak tersedia.", Toast.LENGTH_LONG).show();
+                    return false;
+                } catch (Exception e) {
+                    uploadMessage = null;
+                    pendingCameraUri = null;
+                    Toast.makeText(MainActivity.this, "Tidak dapat membuka kamera: " + e.getMessage(), Toast.LENGTH_LONG).show();
                     return false;
                 }
             }
@@ -106,6 +132,16 @@ public class MainActivity extends Activity {
         } else {
             webView.restoreState(savedInstanceState);
         }
+    }
+
+    private boolean filePathParamsWantsCamera(WebChromeClient.FileChooserParams params) {
+        if (!params.isCaptureEnabled()) return false;
+        String[] types = params.getAcceptTypes();
+        if (types == null || types.length == 0) return true;
+        for (String type : types) {
+            if (type == null || type.trim().isEmpty() || type.startsWith("image/") || type.equals("*/*")) return true;
+        }
+        return false;
     }
 
     private class BerkalaAndroidBridge {
@@ -173,6 +209,18 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == CAMERA_CAPTURE_REQUEST) {
+            if (uploadMessage != null) {
+                Uri[] results = null;
+                if (resultCode == RESULT_OK && pendingCameraUri != null) {
+                    results = new Uri[] { pendingCameraUri };
+                }
+                uploadMessage.onReceiveValue(results);
+                uploadMessage = null;
+            }
+            pendingCameraUri = null;
+            return;
+        }
         if (requestCode == FILE_CHOOSER_REQUEST) {
             if (uploadMessage != null) {
                 Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
