@@ -5,20 +5,35 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import android.widget.Toast;
+import android.view.Gravity;
+
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
+    private static final int SAVE_PDF_REQUEST = 1002;
     private WebView webView;
     private WebViewAssetLoader assetLoader;
     private ValueCallback<Uri[]> uploadMessage;
+    private byte[] pendingPdfBytes;
+    private String pendingPdfName = "Laporan-BERKALA.pdf";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -27,8 +42,17 @@ public class MainActivity extends Activity {
             .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
             .build();
 
+        FrameLayout root = new FrameLayout(this);
         webView = new WebView(this);
-        setContentView(webView);
+        root.addView(webView, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        ProgressBar loading = new ProgressBar(this);
+        FrameLayout.LayoutParams loadingParams = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+        );
+        root.addView(loading, loadingParams);
+        setContentView(root);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -40,6 +64,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSafeBrowsingEnabled(true);
+        webView.addJavascriptInterface(new BerkalaAndroidBridge(), "BerkalaAndroid");
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -69,12 +94,80 @@ public class MainActivity extends Activity {
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                loading.setVisibility(android.view.View.GONE);
+            }
         });
 
         if (savedInstanceState == null) {
             webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
         } else {
             webView.restoreState(savedInstanceState);
+        }
+    }
+
+    private class BerkalaAndroidBridge {
+        @JavascriptInterface
+        public void savePdf(String base64, String fileName) {
+            try {
+                pendingPdfBytes = Base64.decode(base64, Base64.DEFAULT);
+                pendingPdfName = safePdfName(fileName);
+                runOnUiThread(() -> {
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/pdf");
+                    intent.putExtra(Intent.EXTRA_TITLE, pendingPdfName);
+                    try {
+                        startActivityForResult(intent, SAVE_PDF_REQUEST);
+                    } catch (ActivityNotFoundException e) {
+                        pendingPdfBytes = null;
+                        Toast.makeText(MainActivity.this, "Tidak ada aplikasi penyimpanan file.", Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (IllegalArgumentException e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Data PDF tidak valid.", Toast.LENGTH_LONG).show());
+            }
+        }
+
+        @JavascriptInterface
+        public void sharePdf(String base64, String fileName) {
+            try {
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                String name = safePdfName(fileName);
+                runOnUiThread(() -> sharePdfFile(bytes, name));
+            } catch (IllegalArgumentException e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Data PDF tidak valid.", Toast.LENGTH_LONG).show());
+            }
+        }
+    }
+
+    private String safePdfName(String name) {
+        if (name == null || name.trim().isEmpty()) return "Laporan-BERKALA.pdf";
+        String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (!safe.toLowerCase().endsWith(".pdf")) safe += ".pdf";
+        return safe;
+    }
+
+    private void sharePdfFile(byte[] bytes, String name) {
+        try {
+            File dir = new File(getCacheDir(), "berkala-share");
+            if (!dir.exists() && !dir.mkdirs()) throw new Exception("Tidak dapat menyiapkan file sementara.");
+            File file = new File(dir, name);
+            try (FileOutputStream output = new FileOutputStream(file)) {
+                output.write(bytes);
+                output.flush();
+            }
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("application/pdf");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.putExtra(Intent.EXTRA_SUBJECT, name);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "Bagikan laporan BERKALA"));
+        } catch (Exception e) {
+            Toast.makeText(this, "PDF gagal disiapkan untuk dibagikan: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -86,6 +179,22 @@ public class MainActivity extends Activity {
                 uploadMessage.onReceiveValue(results);
                 uploadMessage = null;
             }
+            return;
+        }
+        if (requestCode == SAVE_PDF_REQUEST) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingPdfBytes != null) {
+                try (OutputStream output = getContentResolver().openOutputStream(data.getData())) {
+                    if (output == null) throw new Exception("Lokasi penyimpanan tidak tersedia.");
+                    output.write(pendingPdfBytes);
+                    output.flush();
+                    Toast.makeText(this, "PDF berhasil disimpan.", Toast.LENGTH_LONG).show();
+                } catch (Exception e) {
+                    Toast.makeText(this, "Gagal menyimpan PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            } else if (resultCode == RESULT_CANCELED) {
+                Toast.makeText(this, "Penyimpanan PDF dibatalkan.", Toast.LENGTH_SHORT).show();
+            }
+            pendingPdfBytes = null;
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
