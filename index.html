@@ -1027,6 +1027,13 @@ async function blobToBase64(blob){
 async function saveFile(name,data){
   const blob=data instanceof Blob?data:new Blob([data]);
   if(!blob.size)throw new Error('File PDF kosong. Buat ulang laporan lalu coba unduh kembali.');
+  if(blob.type && blob.type.startsWith('image/') && window.BerkalaAndroid && typeof window.BerkalaAndroid.saveImage==='function'){
+    const encoded=await blobToBase64(blob);
+    if(!encoded)throw new Error('Poster gagal disiapkan untuk disimpan.');
+    window.BerkalaAndroid.saveImage(encoded,name);
+    toast('Membuka jendela simpan poster Android…');
+    return;
+  }
   if(/\.pdf$/i.test(name)){
     // In the Android APK, PDF must be handed to the native Storage Access Framework.
     // A blob: anchor is not a reliable download mechanism inside Android WebView.
