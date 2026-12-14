@@ -21,7 +21,7 @@ button{border:0;border-radius:11px;min-height:46px;padding:10px 16px;font:inheri
 .role{display:inline-block;background:#daede2;color:#165b3c;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:800}
 .note{border-left:3px solid #d5a33e;padding:9px 12px;background:#fbf4e5;border-radius:0 9px 9px 0;font-size:13px;color:#634b20}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="berkala-config.js"></script>
 </head>
 <body>
@@ -61,22 +61,38 @@ button{border:0;border-radius:11px;min-height:46px;padding:10px 16px;font:inheri
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const cfg = window.BERKALA_CONFIG;
+  const cfg = (()=>{try{return JSON.parse(localStorage.getItem('berkala.public.config')||'null')||window.BERKALA_CONFIG}catch(e){return window.BERKALA_CONFIG}})();
   let supabase = null, currentRole = null;
   function status(message, kind="") {
     const el=$("status"); el.textContent=message; el.className="status"+(kind?" "+kind:"");
   }
   function showError(err) { status(err?.message || "Terjadi kesalahan.", "error"); }
+  async function accountErrorMessage(err) {
+    const response=err?.context;
+    if(response && typeof response.clone==="function") {
+      let body="";
+      try{body=await response.clone().text()}catch(_){}
+      if(response.status===404 || /function.*not found|not found.*function/i.test(body)) {
+        return "Fitur tambah anggota belum aktif di project Supabase ini. Edge Function bernama create-account belum ditemukan. Deploy fungsi tersebut terlebih dahulu di Supabase, lalu coba lagi.";
+      }
+      if(body) return (err?.message||"Permintaan gagal.")+" · "+body.slice(0,500);
+    }
+    const message=err?.message||"Terjadi kesalahan.";
+    if(/failed to send a request|failed to fetch|networkerror|load failed/i.test(message)) {
+      return "Tidak dapat menghubungi Edge Function create-account. Pastikan fungsi sudah di-deploy di Supabase dan ALLOWED_ORIGIN memuat https://iyangoktavian-png.github.io serta https://appassets.androidplatform.net. Periksa juga koneksi internet.";
+    }
+    return message;
+  }
   function setBusy(button,busy,label) { button.disabled=busy; button.textContent=busy?"Memproses…":label; }
   function roleLabel(role) {
     return ({ADMIN:"ADMIN · Administrator",KA_SPPG:"KA SPPG · Kepala SPPG",ASLAP:"ASLAP · Asisten Lapangan",AG:"AG · Ahli Gizi",AK:"AK · Akuntan"})[role] || role;
   }
   async function openPanel(session) {
-    const {data,error}=await supabase.from("profiles").select("full_name,role,active").eq("id",session.user.id).single();
+    const {data,error}=await supabase.from("profiles").select("full_name,role,active,team_id").eq("id",session.user.id).single();
     if(error) throw error;
-    if(!data.active || !["ADMIN","KA_SPPG"].includes(data.role)) {
+    if(!data.active || !data.team_id || !["ADMIN","KA_SPPG"].includes(data.role)) {
       await supabase.auth.signOut();
-      throw new Error("Akun ini tidak memiliki izin membuat akun. Hubungi ADMIN instansi.");
+      throw new Error("Akun ini belum aktif, belum tergabung dalam tim, atau tidak memiliki izin membuat akun. Hubungi ADMIN instansi.");
     }
     currentRole=data.role;
     $("loginCard").classList.add("hidden");
@@ -121,7 +137,7 @@ button{border:0;border-radius:11px;min-height:46px;padding:10px 16px;font:inheri
       if(data?.error) throw new Error(data.error);
       status("Akun berhasil dibuat.\nNama: "+data.user.full_name+"\nEmail: "+data.user.email+"\nJabatan: "+roleLabel(data.user.role)+"\nSimpan dan sampaikan password awal secara aman.", "ok");
       $("createForm").reset(); if(currentRole==="KA_SPPG") $("newRole").value="ASLAP";
-    } catch(err) { showError(err); }
+    } catch(err) { status(await accountErrorMessage(err), "error"); }
     finally { setBusy(button,false,"Buat akun"); }
   });
   $("logoutButton").addEventListener("click",async()=>{

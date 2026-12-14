@@ -1,0 +1,188 @@
+name: Build BERKALA Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - berkala-android
+    paths:
+      - 'android/**'
+      - 'index.html'
+      - 'akun.html'
+      - 'supabase/**'
+      - 'berkala-config.example.js'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  edge-function-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check account creation Edge Function
+        run: |
+          deno check supabase/functions/create-account/index.ts
+          deno test supabase/functions/create-account/roles_test.ts
+
+  rls-security-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create Supabase test compatibility objects
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/mock_supabase.sql
+      - name: Apply schema and migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/schema.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261212_team_isolation.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261213_offline_sync.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261214_report_tombstones.sql
+      - name: Verify team isolation and storage policies
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/team_isolation.sql
+
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BERKALA_KEYSTORE_BASE64: ${{ secrets.BERKALA_KEYSTORE_BASE64 }}
+      BERKALA_KEYSTORE_PASSWORD: ${{ secrets.BERKALA_KEYSTORE_PASSWORD }}
+      BERKALA_KEY_ALIAS: ${{ secrets.BERKALA_KEY_ALIAS }}
+      BERKALA_KEY_PASSWORD: ${{ secrets.BERKALA_KEY_PASSWORD }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install Gradle
+        run: |
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
+
+      - name: Package offline web app and PDF libraries
+        working-directory: android
+        run: |
+          mkdir -p app/src/main/assets/libs
+          cp ../index.html app/src/main/assets/index.html
+          cp ../akun.html app/src/main/assets/akun.html
+          printf 'window.BERKALA_CONFIG = {supabaseUrl: "", supabaseAnonKey: ""};\\n' > app/src/main/assets/berkala-config.js
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js -o app/src/main/assets/libs/supabase.js
+          sed -i 's#https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js#libs/supabase.js#' app/src/main/assets/akun.html
+          sed -i 's#https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js#libs/supabase.js#' app/src/main/assets/index.html
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js -o app/src/main/assets/libs/jspdf.umd.min.js
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js -o app/src/main/assets/libs/pdf.min.js
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js -o app/src/main/assets/libs/pdf.worker.min.js
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/assets/index.html')
+          s=p.read_text()
+          s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','libs/jspdf.umd.min.js')
+          s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','libs/pdf.min.js')
+          s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js','libs/pdf.worker.min.js')
+          import re
+          s=re.sub(r'\s*<link[^>]+(?:fonts\\.googleapis\\.com|fonts\\.gstatic\\.com)[^>]*>', '', s, flags=re.I)
+          p.write_text(s)
+          PY
+
+      - name: Generate BERKALA launcher icon
+        run: |
+          python -m pip install --quiet Pillow
+          cd android
+          python tools/generate_icon.py
+
+      - name: Validate embedded JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess, tempfile
+          for html in [Path('index.html'), Path('akun.html')]:
+              source=html.read_text()
+              for i, script in enumerate(re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', source, re.I)):
+                  if not script.strip(): continue
+                  with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f:
+                      f.write(script); name=f.name
+                  subprocess.run(['node','--check',name],check=True)
+          PY
+
+      - name: Build offline debug APK
+        working-directory: android
+        run: gradle --no-daemon assembleDebug
+
+      - name: Verify Android APK package and signature
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 5
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: berkala-android-debug-sample
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Prepare release signing key
+        if: ${{ env.BERKALA_KEYSTORE_BASE64 != '' && env.BERKALA_KEYSTORE_PASSWORD != '' && env.BERKALA_KEY_ALIAS != '' && env.BERKALA_KEY_PASSWORD != '' }}
+        run: |
+          echo "$BERKALA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/berkala-release.jks"
+          echo "BERKALA_KEYSTORE_PATH=$RUNNER_TEMP/berkala-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        if: ${{ env.BERKALA_KEYSTORE_PATH != '' }}
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+
+      - name: Upload signed release APK
+        if: ${{ env.BERKALA_KEYSTORE_PATH != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: berkala-android-release-signed
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Explain missing release signing configuration
+        if: ${{ env.BERKALA_KEYSTORE_PATH == '' }}
+        run: echo 'Signed release skipped. Configure BERKALA_KEYSTORE_BASE64, BERKALA_KEYSTORE_PASSWORD, BERKALA_KEY_ALIAS, and BERKALA_KEY_PASSWORD repository secrets.'

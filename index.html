@@ -10,6 +10,25 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
 </head>
 <body>
+
+<style>
+#berkala-auth{position:fixed;inset:0;z-index:99999;background:#f1f5f2;color:#14231b;display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif}
+#berkala-auth .auth-card{width:min(100%,460px);background:#fff;border:1px solid #d2ddd6;border-radius:20px;padding:22px;box-shadow:0 18px 50px #14231b18}
+#berkala-auth h1{font-size:25px;margin:4px 0 8px}#berkala-auth p{color:#5a6b61;line-height:1.5;font-size:14px}
+#berkala-auth label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
+#berkala-auth input{width:100%;min-height:44px;border:1px solid #cbd8cf;border-radius:10px;padding:10px;font:inherit}
+#berkala-auth button{width:100%;min-height:46px;border:0;border-radius:11px;background:#1d6a48;color:white;font-weight:750;margin-top:14px}
+#berkala-auth .muted{font-size:12px}#berkala-auth .error{color:#a12b2b;background:#f8e2e0;padding:10px;border-radius:9px}
+#berkala-auth .hidden{display:none!important}#berkala-account{position:fixed;z-index:999;right:12px;top:10px;background:#fff;border:1px solid #d2ddd6;border-radius:999px;padding:5px 10px;font:12px system-ui;color:#1d6a48}
+</style>
+<div id="berkala-auth"><section class="auth-card">
+<div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#1d6a48">BERKALA · SISTEM PRODUKSI</div>
+<h1 id="ba-title">Hubungkan project instansi</h1>
+<p id="ba-desc">Setiap instansi memakai project Supabase miliknya sendiri. Data laporan tersimpan lokal dan disinkronkan saat internet tersedia.</p>
+<form id="ba-config"><label for="ba-url">URL Supabase instansi</label><input id="ba-url" type="url" placeholder="https://project-anda.supabase.co" required><label for="ba-key">Anon / publishable key</label><input id="ba-key" type="password" autocomplete="off" required><button type="submit">Simpan konfigurasi</button></form>
+<form id="ba-login" class="hidden"><label for="ba-email">Email akun</label><input id="ba-email" type="email" autocomplete="username" required><label for="ba-password">Password</label><input id="ba-password" type="password" autocomplete="current-password" required><button type="submit">Masuk ke BERKALA</button></form>
+<p id="ba-error" class="muted" role="status"></p><p class="muted">Kunci service_role tidak dibutuhkan dan jangan pernah dimasukkan ke aplikasi.</p>
+</section></div>
 <title>Log Produksi &amp; Laporan Harian</title>
 <meta name="claude:search" content="Aplikasi pencatatan dokumentasi produksi dapur makan bergizi gratis per tanggal: penerimaan barang, persiapan, pengolahan, pemorsian, distribusi penerima manfaat, labeling, gramasi dan cuci ompreng, lengkap dengan foto dari kamera HP, lalu otomatis menghasilkan dua keluaran: laporan PDF (harian atau berkala) dan poster menu harian siap unggah (Menu MBG Hari Ini dengan tabel PM, serta info gizi per porsi). Mirip buku log dapur atau formulir laporan harian SPPG.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -300,6 +319,23 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 <datalist id="dl-rinc"><option>Layak</option><option>Tidak layak</option></datalist>
 <datalist id="dl-pm"></datalist>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+window.BERKALA_AUTH_READY = new Promise(resolve => {
+ const $=id=>document.getElementById(id), root=$('berkala-auth');
+ const stored=()=>{try{return JSON.parse(localStorage.getItem('berkala.public.config')||'null')}catch(e){return null}};
+ const cfg=stored()||window.BERKALA_CONFIG||{};
+ const showError=m=>{$('ba-error').textContent=m;$('ba-error').className='error'};
+ const openLogin=()=>{$('ba-config').classList.add('hidden');$('ba-login').classList.remove('hidden');$('ba-title').textContent='Login BERKALA';$('ba-desc').textContent='Masuk menggunakan akun yang dibuat oleh ADMIN atau KA SPPG.'};
+ if(cfg.supabaseUrl)$('ba-url').value=cfg.supabaseUrl;if(cfg.supabaseAnonKey)$('ba-key').value=cfg.supabaseAnonKey;
+ $('ba-config').addEventListener('submit',e=>{e.preventDefault();const url=$('ba-url').value.trim().replace(/\/$/,'');const key=$('ba-key').value.trim();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)){showError('URL Supabase tidak valid.');return}if(key.length<20){showError('Anon/publishable key belum valid.');return}localStorage.setItem('berkala.public.config',JSON.stringify({supabaseUrl:url,supabaseAnonKey:key}));location.reload()});
+ if(!cfg.supabaseUrl||!cfg.supabaseAnonKey||!window.supabase?.createClient){resolve(null);return}
+ const client=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});const projectKey=new URL(cfg.supabaseUrl).hostname.replace(/[^a-z0-9-]/gi,'-');window.BERKALA_AUTH={client,profile:null,projectKey};
+ const finish=profile=>{window.BERKALA_AUTH.profile=profile;root.remove();const chip=document.createElement('button');chip.id='berkala-account';chip.type='button';chip.textContent=(profile.full_name||profile.role)+' · Keluar';chip.onclick=async()=>{if(confirm('Keluar dari akun BERKALA? Data lokal tim ini tetap tersimpan di perangkat.')){await client.auth.signOut();location.reload()}};document.body.appendChild(chip);resolve(profile)};
+ $('ba-login').addEventListener('submit',async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;b.textContent='Memeriksa akun…';try{const {data,error}=await client.auth.signInWithPassword({email:$('ba-email').value.trim(),password:$('ba-password').value});if(error)throw error;const {data:p,error:pe}=await client.from('profiles').select('id,full_name,role,active,team_id').eq('id',data.user.id).single();if(pe)throw pe;if(!p.active||!p.team_id||!['ADMIN','KA_SPPG','ASLAP','AG','AK'].includes(p.role))throw new Error('Profil belum aktif atau belum tergabung dalam tim. Hubungi pemilik project.');localStorage.setItem('berkala.profile.'+projectKey+'.'+data.user.id,JSON.stringify(p));finish(p)}catch(err){showError(err.message||'Login gagal. Periksa koneksi dan data akun.')}finally{b.disabled=false;b.textContent='Masuk ke BERKALA'}});
+ (async()=>{try{const {data,error}=await client.auth.getSession();if(error)throw error;if(data.session){const cached=JSON.parse(localStorage.getItem('berkala.profile.'+projectKey+'.'+data.session.user.id)||'null');if(navigator.onLine){const {data:p,error:pe}=await client.from('profiles').select('id,full_name,role,active,team_id').eq('id',data.session.user.id).single();if(!pe&&p?.active&&p.team_id){localStorage.setItem('berkala.profile.'+data.session.user.id,JSON.stringify(p));finish(p);return}if(pe)throw pe}else if(cached?.active&&cached.team_id){finish(cached);return}}}catch(err){showError(err.message||'Tidak dapat memeriksa sesi.')}openLogin();})();
+});
+</script>
 <script>
 'use strict';
 /* ====== Konstanta ====== */
@@ -369,12 +405,13 @@ function toast(msg,ms=3200){const t=$('#toast');t.textContent=msg;t.hidden=false
 function setSave(txt,cls=''){const el=$('#saveState');el.textContent=txt;el.className='savestate '+cls}
 
 /* ====== Penyimpanan (IndexedDB, cadangan memori) ====== */
-const DB={db:null,mem:null,
-  async init(){
+const DB={db:null,mem:null,name:null,
+  async init(name='log-produksi-sppg'){
+    this.name=name;
     try{
       if(!('indexedDB' in window))throw new Error('no idb');
       this.db=await new Promise((res,rej)=>{
-        const r=indexedDB.open('log-produksi-sppg',1);
+        const r=indexedDB.open(name,1);
         r.onupgradeneeded=()=>{const d=r.result;for(const n of ['reports','photos','meta'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:n==='meta'?'key':'id'})};
         r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'));
         setTimeout(()=>rej(new Error('timeout')),6000);
@@ -419,7 +456,7 @@ function defaultSettings(){return{
     telp:'088232216404',email:'sppgyayasanfastabiqulkhairat@gmail.com',kota:'Brebes'},
   ttd:{disusunNama:'',disusunJabatan:'Administrasi SPPG',mengetahuiNama:'Haekal',mengetahuiJabatan:'Kepala SPPG'},
   foto:{maks:1280,kualitas:0.75,cap:true},
-  poster:{nama:'SPPG BREBES\nTONJONG TONJONG 02',handle:'sppgbrebestonjongtonjong'}
+  poster:{nama:'SPPG BREBES\nTONJONG TONJONG 02',handle:'sppgbrebestonjongtonjong',tema:'black'}
 }}
 function exampleReport(){
   const r=blankReport('2026-11-24');r.example=true;
@@ -477,8 +514,10 @@ function scheduleSave(){setSave('Menyimpan…');clearTimeout(S.saveT);S.saveT=se
 async function saveNow(){
   S.saveT=null;const r=S.report;if(!r)return;
   r.updatedAt=Date.now();if(!r.createdAt)r.createdAt=r.updatedAt;
-  try{await DB.put('reports',r);const d=new Date();setSave(`Tersimpan ${pad(d.getHours())}.${pad(d.getMinutes())}`,'ok')}
-  catch(e){setSave('Gagal menyimpan','err');toast('Gagal menyimpan. Penyimpanan perangkat mungkin penuh — buat backup lalu hapus laporan lama.',6000)}
+  try{await DB.del('meta',reportTombstoneKey(r.date));await DB.put('reports',r);const d=new Date();
+    setSave(navigator.onLine&&window.BERKALA_AUTH?.client?'Tersimpan lokal · menyinkronkan…':`Tersimpan offline ${pad(d.getHours())}.${pad(d.getMinutes())}`,navigator.onLine?'':'ok');
+    if(navigator.onLine&&window.BERKALA_AUTH?.client)syncOneReport(r).then(result=>{if(result==='remote'&&S.date===r.date)loadDate(r.date);else setSave('Tersinkron ke cloud','ok')}).catch(e=>{console.warn('BERKALA sync',e);setSave('Tersimpan lokal · sinkronisasi tertunda','')});
+  }catch(e){setSave('Gagal menyimpan','err');toast('Gagal menyimpan. Penyimpanan perangkat mungkin penuh — buat backup lalu hapus laporan lama.',6000)}
 }
 async function flushSave(){if(S.saveT){clearTimeout(S.saveT);await saveNow()}}
 function touch(sec){scheduleSave();updateStatus();if(sec)derive(sec)}
@@ -623,6 +662,7 @@ const ACTS={
   prevday:()=>loadDate(addDays(S.date,-1)),
   nextday:()=>loadDate(addDays(S.date,1)),
   today:()=>loadDate(todayKey()),
+  syncnow:()=>{if(!navigator.onLine){toast('Internet belum tersedia. Data tetap tersimpan di perangkat.');return}syncTeamData().then(()=>toast('Sinkronisasi selesai.')).catch(e=>{console.warn('BERKALA manual sync',e);setSave('Tersimpan lokal · sinkronisasi tertunda','');toast('Sinkronisasi belum berhasil. Periksa koneksi dan konfigurasi Supabase.')})},
   add:b=>{const lp=b.dataset.list;getPath(S.report,lp).push(TPL[b.dataset.tpl]());const sec=sectionOf(lp);rerender(sec);touch();
     const items=$(`#sec-${sec} .sec-body`).querySelectorAll(b.dataset.tpl==='rincian'?`[data-bind^="${lp}."]`:`[data-bind^="${lp}."]:not([type=time])`);
     const ids=[...items];const last=b.dataset.tpl==='rincian'?ids[ids.length-3]:ids.filter(e=>e.dataset.bind.split('.').length===(lp.split('.').length+2)).pop();
@@ -677,7 +717,7 @@ document.addEventListener('click',async e=>{
 function onBind(e){
   const t=e.target;
   if(t.dataset.bind&&S.report){setPath(S.report,t.dataset.bind,t.value);touch(sectionOf(t.dataset.bind))}
-  else if(t.dataset.set){setPath(S.settings,t.dataset.set,t.type==='checkbox'?t.checked:(t.dataset.numeric?Number(t.value):t.value));saveSettingsSoon()}
+  else if(t.dataset.set){setPath(S.settings,t.dataset.set,t.type==='checkbox'?t.checked:(t.dataset.numeric?Number(t.value):t.value));saveSettingsSoon();if(t.dataset.set==='poster.tema'&&e.type==='change')genPosters()}
   else if(t.dataset.l){L[t.dataset.l]=t.type==='checkbox'?t.checked:t.value;if(e.type==='change'||t.type!=='date')updateLInfo()}
   else if(t.dataset.r){R[t.dataset.r]=t.value;drawRList()}
   else if(t.id==='dateInput'&&e.type==='change'&&t.value)loadDate(t.value);
@@ -726,7 +766,7 @@ async function deleteReportSheet(date){
   if(!r&&!(S.date===date&&S.report&&S.report.updatedAt)){toast('Tanggal ini belum punya laporan tersimpan');return}
   const n=photoIds(r||S.report).length;
   sheet({title:'Hapus laporan?',body:`<p><b>${esc(longDate(date))}</b> beserta ${n} foto akan dihapus dari perangkat ini. Tindakan ini tidak bisa dibatalkan.</p><p class="muted small">Buat backup di Pengaturan bila ingin menyimpan salinan.</p>`,
-    actions:[{label:'Batal'},{label:'Hapus laporan',danger:true,run:async()=>{clearTimeout(S.saveT);S.saveT=null;const cur=r||S.report;await dropPhotos(photoIds(cur));await DB.del('reports',date);if(S.date===date){S.report=blankReport(date);S.photos=new Map();renderHarian();setSave('Belum diisi')}toast('Laporan dihapus');if(S.tab==='riwayat')renderRiwayat()}}]});
+    actions:[{label:'Batal'},{label:'Hapus laporan',danger:true,run:async()=>{clearTimeout(S.saveT);S.saveT=null;const cur=r||S.report;await DB.put('meta',{key:reportTombstoneKey(date),value:{date,deletedAt:Date.now(),deletedBy:window.BERKALA_AUTH?.profile?.id}});await dropPhotos(photoIds(cur));await DB.del('reports',date);if(S.date===date){S.report=blankReport(date);S.photos=new Map();renderHarian();setSave('Belum diisi')}toast('Laporan dihapus. Penghapusan akan disinkronkan saat online.');if(S.tab==='riwayat')renderRiwayat()}}]});
 }
 
 /* ====== Riwayat ====== */
@@ -961,7 +1001,7 @@ async function previewPDF(res){
   const body=openViewer(`Pratinjau · ${res.name}`,[{label:'Unduh PDF',primary:true,act:'ldownload'},{label:'Bagikan',act:'lshare'}]);
   body.innerHTML='<p class="muted center">Memuat pratinjau…</p>';
   try{
-    await loadScript(LIBS.pdfjs);await loadScript(LIBS.pdfw);
+    await loadScript(LIBS.pdfjs);
     const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=LIBS.pdfw;
     const pdf=await lib.getDocument({data:new Uint8Array(await res.blob.arrayBuffer())}).promise;
     body.innerHTML=`<p class="muted center small" style="margin:0">${pdf.numPages} halaman · ${(res.blob.size/1048576).toFixed(1).replace('.',',')} MB</p>`;
@@ -978,16 +1018,44 @@ async function previewPDF(res){
 /* ====== Unduh & bagikan ====== */
 let dlP=null;
 function getDownloads(){if(!window.claude||typeof window.claude.use!=='function')return Promise.resolve(null);if(!dlP)dlP=Promise.race([Promise.resolve(window.claude.use('downloads')).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),5000))]);return dlP}
+async function blobToBase64(blob){
+  const bytes=new Uint8Array(await blob.arrayBuffer());let binary='';
+  const chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+  return btoa(binary);
+}
 async function saveFile(name,data){
+  const blob=data instanceof Blob?data:new Blob([data]);
+  if(!blob.size)throw new Error('File PDF kosong. Buat ulang laporan lalu coba unduh kembali.');
+  if(/\.pdf$/i.test(name)){
+    // In the Android APK, PDF must be handed to the native Storage Access Framework.
+    // A blob: anchor is not a reliable download mechanism inside Android WebView.
+    const bridge=window.BerkalaAndroid;
+    if(bridge&&typeof bridge.savePdf==='function'){
+      const encoded=await blobToBase64(blob);
+      if(!encoded)throw new Error('PDF gagal disiapkan untuk disimpan.');
+      bridge.savePdf(encoded,name);
+      toast('Membuka jendela simpan PDF Android…');
+      return;
+    }
+    if(/appassets\.androidplatform\.net/i.test(location.hostname)){
+      throw new Error('Fitur simpan PDF Android tidak terhubung. Tutup aplikasi, lalu buka kembali BERKALA. Jika masih gagal, APK perlu diperbarui.');
+    }
+  }
   const dl=await getDownloads();
   if(dl){try{await dl.save({filename:name,data});toast('File disimpan: '+name);return}catch(e){
     const c=e&&e.code;if(c==='declined'){toast('Penyimpanan dibatalkan');return}if(c==='rate_limited'){toast('Tunggu sebentar lalu coba lagi');return}
     if(c==='host_unavailable'){toast('Aplikasi ini tidak bisa menyimpan file. Buka halaman di browser atau komputer.',6000);return}}}
-  const blob=data instanceof Blob?data:new Blob([data]);const url=URL.createObjectURL(blob);
+  const url=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  toast('Mengunduh '+name);
+  toast('Permintaan unduh dikirim: '+name);
 }
 async function sharePDF(r){
+  if(window.BerkalaAndroid?.sharePdf){
+    const encoded=await blobToBase64(r.blob);
+    window.BerkalaAndroid.sharePdf(encoded,r.name);
+    return;
+  }
   try{const file=new File([r.blob],r.name,{type:'application/pdf'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:r.name});return}}
   catch(e){if(e&&e.name==='AbortError')return}
@@ -1000,7 +1068,10 @@ async function renderPengaturan(){
   $('#view-pengaturan').innerHTML=`<h1 class="vh">Pengaturan</h1>
   <div class="card stack"><div class="sub-h">Manajemen akun BERKALA</div>
     <p class="muted small" style="margin:0">ADMIN dan KA SPPG dapat membuka panel terpisah untuk membuat akun anggota. Fitur ini memerlukan konfigurasi Supabase instansi.</p>
-    <a class="btn-primary" href="akun.html" style="text-decoration:none" target="_blank" rel="noopener">Buka Kelola Akun ↗</a></div>
+    <a class="btn-primary" href="akun.html" style="text-decoration:none">Buka Kelola Akun ↗</a></div>
+  <div class="card stack"><div class="sub-h">Sinkronisasi data</div>
+    <p class="muted small" style="margin:0">Laporan dan foto disimpan di perangkat terlebih dahulu. Saat online, data dikirim ke project instansi yang sudah terhubung.</p>
+    <button type="button" class="btn-ghost" data-act="syncnow">Sinkronkan sekarang</button></div>
   <div class="card stack"><div class="sub-h">Kop laporan</div>${f('kop.judul','Judul dokumen')}${f('kop.program','Nama program')}${f('kop.sppg','Nama SPPG')}${f('kop.alamat','Alamat',{area:1})}<div class="grid2">${f('kop.telp','No. telepon')}${f('kop.kota','Kota (untuk tanda tangan)')}</div>${f('kop.email','Email')}</div>
   <div class="card stack"><div class="sub-h">Tanda tangan di PDF</div><div class="grid2">${f('ttd.disusunNama','Disusun oleh (nama)')}${f('ttd.disusunJabatan','Jabatan')}</div><div class="grid2">${f('ttd.mengetahuiNama','Mengetahui (nama)')}${f('ttd.mengetahuiJabatan','Jabatan')}</div></div>
   <div class="card stack"><div class="sub-h">Aset poster</div>
@@ -1073,20 +1144,110 @@ function seeded(n){return()=>{n|=0;n=n+0x6D2B79F5|0;let t=Math.imul(n^n>>>15,1|n
 function rrPath(x,X,Y,W,H,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+H,r);x.arcTo(X+W,Y+H,X,Y+H,r);x.arcTo(X,Y+H,X,Y,r);x.arcTo(X,Y,X+W,Y,r);x.closePath()}
 function wrapC(x,text,maxW){const out=[];for(const para of String(text).split('\n')){const ws=para.split(/\s+/).filter(Boolean);let line='';for(const w of ws){const t=line?line+' '+w:w;if(x.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t}if(line)out.push(line)}return out}
 function fitFont(x,text,tpl,size,maxW,min=12){let s=size;x.font=tpl.replace('$',s);while(x.measureText(text).width>maxW&&s>min){s-=2;x.font=tpl.replace('$',s)}return s}
-function posterBg(x,blue){
-  const g=x.createLinearGradient(0,0,PW2,PH2);g.addColorStop(0,'#F3F3F3');g.addColorStop(.55,'#E3E3E3');g.addColorStop(1,'#D3D3D3');x.fillStyle=g;x.fillRect(0,0,PW2,PH2);
-  const rnd=seeded(7);
-  for(let i=0;i<1400;i++){const v=rnd()<.55?255:110;x.fillStyle=`rgba(${v},${v},${v},${(0.025+rnd()*0.05).toFixed(3)})`;const s=3+rnd()*46;x.fillRect(rnd()*PW2,rnd()*PH2,s,s*(.2+rnd()))}
-  x.save();x.lineCap='round';
-  for(let i=0;i<16;i++){x.strokeStyle=`rgba(255,255,255,${(.35+rnd()*.35).toFixed(2)})`;x.lineWidth=10+rnd()*30;const left=rnd()<.5;const cx=left?rnd()*260:PW2-rnd()*260,cy=200+rnd()*(PH2-400),r=60+rnd()*170;x.beginPath();x.arc(cx,cy,r,rnd()*6,rnd()*6+2.2);x.stroke()}
-  if(blue){for(let i=0;i<26;i++){x.strokeStyle=`rgba(${70+rnd()*30|0},${165+rnd()*30|0},${225},${(.45+rnd()*.35).toFixed(2)})`;x.lineWidth=14+rnd()*34;const cx=rnd()*PW2,cy=1280+rnd()*760,r=50+rnd()*150;x.beginPath();x.arc(cx,cy,r,rnd()*6,rnd()*6+2.6);x.stroke()}}
+function posterBg(x,theme='black'){
+  const W=PW2,H=PH2;
+  x.save();
+  if(theme==='blue'){
+    const g=x.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'#101114');g.addColorStop(.52,'#1B1717');g.addColorStop(1,'#090B10');
+    x.fillStyle=g;x.fillRect(0,0,W,H);
+    const glow=x.createRadialGradient(W*.5,H*.39,40,W*.5,H*.39,1050);
+    glow.addColorStop(0,'rgba(255,116,25,.27)');glow.addColorStop(1,'rgba(255,116,25,0)');
+    x.fillStyle=glow;x.fillRect(0,0,W,H);
+    x.save();x.translate(W*.5,H*.42);
+    for(let i=0;i<28;i++){const a=i*Math.PI*2/28;x.strokeStyle='rgba(255,119,25,.25)';x.lineWidth=i%2?10:20;x.beginPath();x.moveTo(Math.cos(a)*220,Math.sin(a)*220);x.lineTo(Math.cos(a)*1180,Math.sin(a)*1180);x.stroke()}
+    x.restore();
+    x.strokeStyle='rgba(242,128,35,.22)';x.lineWidth=5;
+    const hex=54;
+    for(let row=-1;row<Math.ceil(H/(hex*1.72))+1;row++)for(let col=-1;col<Math.ceil(W/(hex*1.5))+1;col++){
+      const cx=col*hex*1.5+(row%2)*hex*.75,cy=row*hex*1.72;
+      if(cx>250&&cx<W-250&&cy>260&&cy<H-260)continue;
+      x.beginPath();for(let k=0;k<6;k++){const a=Math.PI/3*k;x.lineTo(cx+hex*Math.cos(a),cy+hex*Math.sin(a))}x.closePath();x.stroke();
+    }
+    x.strokeStyle='#F07820';x.lineWidth=34;x.beginPath();x.moveTo(-80,180);x.lineTo(280,-80);x.lineTo(600,-80);x.stroke();
+    x.beginPath();x.moveTo(W+80,H-170);x.lineTo(W-280,H+80);x.lineTo(W-600,H+80);x.stroke();
+    x.strokeStyle='rgba(255,177,104,.45)';x.lineWidth=7;x.lineCap='round';
+    for(const [cx,cy] of [[170,470],[W-170,430],[170,H-520],[W-180,H-500]]){
+      x.beginPath();x.ellipse(cx,cy,42,25,-.3,0,Math.PI*2);x.stroke();
+      x.beginPath();x.moveTo(cx-8,cy-8);x.quadraticCurveTo(cx+45,cy-85,cx+70,cy-110);x.stroke();
+      x.beginPath();x.arc(cx+78,cy-115,15,0,Math.PI*2);x.stroke();
+    }
+  }else if(theme==='green'){
+    const g=x.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'#FFE7A5');g.addColorStop(.48,'#FFF5D5');g.addColorStop(.78,'#D8F0D9');g.addColorStop(1,'#43BDB9');
+    x.fillStyle=g;x.fillRect(0,0,W,H);
+    const glow=x.createRadialGradient(W*.5,0,30,W*.5,0,1250);
+    glow.addColorStop(0,'rgba(255,255,255,.72)');glow.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=glow;x.fillRect(0,0,W,H);
+    x.save();x.translate(W*.5,0);
+    for(let i=0;i<18;i++){const a=-Math.PI*.92+i*Math.PI*1.84/17;x.fillStyle='rgba(255,190,85,.12)';x.beginPath();x.moveTo(0,0);x.arc(0,0,1450,a,a+.055);x.closePath();x.fill()}
+    x.restore();
+    x.strokeStyle='rgba(154,125,75,.28)';x.lineWidth=7;x.lineCap='round';
+    for(const [cx,cy,s] of [[150,420,1],[W-150,430,1],[160,1050,.8],[W-160,1120,.8],[170,H-500,1],[W-160,H-520,1]]){
+      x.beginPath();x.arc(cx,cy,35*s,0,Math.PI*2);x.stroke();
+      x.beginPath();x.moveTo(cx,cy-32*s);x.quadraticCurveTo(cx+70*s,cy-100*s,cx+82*s,cy-145*s);x.stroke();
+      x.beginPath();x.ellipse(cx+66*s,cy-85*s,18*s,36*s,-.7,0,Math.PI*2);x.stroke();
+      x.beginPath();x.moveTo(cx-50*s,cy+55*s);x.quadraticCurveTo(cx,cy+5*s,cx+48*s,cy+55*s);x.stroke();
+    }
+    for(let i=0;i<4;i++){x.beginPath();x.moveTo(-80,H-210+i*38);x.bezierCurveTo(360,H-410+i*30,620,H+30+i*28,1040,H-130+i*25);x.bezierCurveTo(1280,H-230+i*25,1450,H-30+i*25,W+80,H-155+i*30);x.strokeStyle=i%2?'rgba(255,255,255,.72)':'rgba(23,165,166,.45)';x.lineWidth=24-i*4;x.stroke()}
+  }else{
+    const g=x.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'#E5E5E5');g.addColorStop(.5,'#F3F3F3');g.addColorStop(1,'#DADADA');
+    x.fillStyle=g;x.fillRect(0,0,W,H);
+    const rnd=seeded(20261213);
+    for(let i=0;i<1800;i++){const px=rnd()*W,py=rnd()*H,rad=2+rnd()*9;x.fillStyle=rnd()>.5?'rgba(255,255,255,.12)':'rgba(110,110,110,.035)';x.beginPath();x.arc(px,py,rad,0,Math.PI*2);x.fill()}
+    x.lineCap='round';x.lineJoin='round';
+    for(let side=0;side<2;side++){
+      x.save();if(side){x.translate(W,0);x.scale(-1,1)}
+      for(let i=0;i<7;i++){
+        const yy=180+i*255;
+        x.strokeStyle=i%2?'rgba(255,255,255,.68)':'rgba(255,255,255,.48)';x.lineWidth=13-i*.7;
+        x.beginPath();x.moveTo(-100,yy+160);x.bezierCurveTo(170,yy+110,20,yy-130,260,yy-90);x.bezierCurveTo(420,yy-55,300,yy+100,180,yy+75);x.stroke();
+        x.beginPath();x.moveTo(-60,yy+220);x.bezierCurveTo(100,yy+300,260,yy+220,320,yy+310);x.stroke();
+      }
+      x.strokeStyle='rgba(125,190,205,.24)';x.lineWidth=12;
+      for(let i=0;i<5;i++){x.beginPath();x.arc(40,H-520+i*70,170+i*28,-1.2,1.25);x.stroke()}
+      x.restore();
+    }
+  }
+  // Ilustrasi makanan tipis di area tepi, sesuai enam referensi dan tidak menutupi data.
+  const doodle=(cx,cy,s,type,color)=>{
+    x.save();x.translate(cx,cy);x.scale(s,s);x.strokeStyle=color;x.lineWidth=5;x.lineCap='round';x.lineJoin='round';x.beginPath();
+    if(type==='bento'){
+      rrPath(x,-54,-34,108,68,12);x.stroke();x.beginPath();x.moveTo(-16,-32);x.lineTo(-16,32);x.moveTo(20,-32);x.lineTo(20,32);x.stroke();
+      x.beginPath();x.ellipse(-35,-8,10,8,0,0,Math.PI*2);x.ellipse(4,-10,10,8,0,0,Math.PI*2);x.stroke();
+    }else if(type==='plate'){
+      x.arc(0,0,38,0,Math.PI*2);x.stroke();x.beginPath();x.arc(0,0,28,0,Math.PI*2);x.stroke();
+      x.beginPath();x.moveTo(-58,-28);x.lineTo(-58,28);x.moveTo(-68,-28);x.lineTo(-68,-8);x.moveTo(-48,-28);x.lineTo(-48,-8);x.moveTo(58,-28);x.quadraticCurveTo(76,0,58,28);x.lineTo(58,48);x.stroke();
+    }else if(type==='carrot'){
+      x.moveTo(-24,-25);x.quadraticCurveTo(8,-38,30,-20);x.quadraticCurveTo(20,20,0,55);x.quadraticCurveTo(-15,18,-24,-25);x.stroke();
+      x.beginPath();x.moveTo(-8,-25);x.quadraticCurveTo(-24,-58,-48,-56);x.moveTo(0,-26);x.quadraticCurveTo(2,-60,25,-70);x.moveTo(8,-22);x.quadraticCurveTo(42,-44,50,-38);x.stroke();
+      x.beginPath();x.moveTo(-12,0);x.lineTo(12,5);x.moveTo(-7,20);x.lineTo(7,24);x.stroke();
+    }else if(type==='fruit'){
+      x.arc(0,4,30,0,Math.PI*2);x.stroke();x.beginPath();x.moveTo(0,-26);x.quadraticCurveTo(3,-48,22,-50);x.quadraticCurveTo(18,-30,0,-26);x.stroke();
+      x.beginPath();x.ellipse(25,-37,17,8,-.5,0,Math.PI*2);x.stroke();
+    }else{
+      x.moveTo(-42,22);x.quadraticCurveTo(-8,-42,42,-12);x.quadraticCurveTo(12,45,-42,22);x.stroke();x.beginPath();x.moveTo(-30,16);x.quadraticCurveTo(0,0,30,-8);x.stroke();
+    }
+    x.restore();
+  };
+  if(theme==='blue'){
+    const c='rgba(255,174,105,.62)';
+    [[145,390,.72,'bento'],[PW2-150,390,.78,'fruit'],[145,PH2-510,.72,'carrot'],[PW2-150,PH2-520,.75,'plate'],[280,940,.55,'fruit'],[PW2-270,1000,.55,'leaf']].forEach(a=>doodle(a[0],a[1],a[2],a[3],c));
+  }else if(theme==='green'){
+    const c='rgba(157,125,76,.38)';
+    [[150,390,.72,'fruit'],[PW2-150,390,.72,'bento'],[150,1030,.68,'carrot'],[PW2-150,1080,.68,'plate'],[180,PH2-470,.62,'leaf'],[PW2-180,PH2-470,.62,'fruit']].forEach(a=>doodle(a[0],a[1],a[2],a[3],c));
+  }else{
+    const c='rgba(255,255,255,.48)';
+    [[150,390,.78,'leaf'],[PW2-150,390,.78,'leaf'],[150,980,.72,'plate'],[PW2-150,980,.72,'fruit'],[150,PH2-440,.78,'leaf'],[PW2-150,PH2-440,.78,'leaf']].forEach(a=>doodle(a[0],a[1],a[2],a[3],c));
+  }
   x.restore();
 }
-function posterHeader(x,A){
+function posterHeader(x,A,theme){
   let lx=120;const ty=110,h=150;
   if(A.logoKiri){const im=A.logoKiri;const w=Math.min(420,im.width*h/im.height);const hh=im.height*w/im.width;x.drawImage(im,lx,ty+(h-hh)/2,w,hh);lx+=w+30}
   x.fillStyle=PC.gold;for(const dx of [0,40]){x.beginPath();x.moveTo(lx+dx+44,ty);x.lineTo(lx+dx+72,ty);x.lineTo(lx+dx+28,ty+h);x.lineTo(lx+dx,ty+h);x.closePath();x.fill()}
-  lx+=140;x.fillStyle=PC.ink;x.font=`700 38px ${FA}`;
+  lx+=140;x.fillStyle=theme==='blue'?'#FFFFFF':PC.ink;x.font=`700 38px ${FA}`;
   const lines=wrapC(x,String(A.nama||'').toUpperCase(),A.logoKanan?560:900).slice(0,3);const y0=ty+h/2-(lines.length-1)*23+13;lines.forEach((l,i)=>x.fillText(l,lx,y0+i*46));
   if(A.logoKanan){const im=A.logoKanan;const s=Math.min(400/im.width,240/im.height);x.drawImage(im,PW2-110-im.width*s,70,im.width*s,im.height*s)}
 }
@@ -1109,8 +1270,8 @@ function photoFrame(x,img,cx,cy,w,h,rot){
 const upDate=k=>{const d=parseKey(k);return `${d.toLocaleDateString('id-ID',{weekday:'long'})}, ${d.getDate()} ${d.toLocaleDateString('id-ID',{month:'long'}).toUpperCase()} ${d.getFullYear()}`};
 function newCanvas(){const c=document.createElement('canvas');c.width=PW2;c.height=PH2;return[c,c.getContext('2d')]}
 
-function posterMenu(r,A){
-  const [c,x]=newCanvas();posterBg(x,true);posterHeader(x,A);
+function posterMenu(r,A,theme){
+  const [c,x]=newCanvas();posterBg(x,theme);posterHeader(x,A,theme);
   const m=A.maskot;let tx=800;
   if(m){const h=760;const w=Math.min(520,m.width*h/m.height);const hh=m.height*w/m.width;x.drawImage(m,560-w,330+(h-hh)/2,w,hh);tx=1040}
   x.textAlign='center';x.fillStyle=PC.navy;fitFont(x,'MENU',`400 $px ${FB}`,250,m?700:1000);x.fillText('MENU',tx,560);
@@ -1136,9 +1297,9 @@ function posterMenu(r,A){
   let xx=TX;for(let j=0;j<=cw.length;j++){x.beginPath();x.moveTo(xx,CY+130);x.lineTo(xx,CY+130+tableH);x.stroke();xx+=cw[j]||0}
   posterFooter(x,A);return c;
 }
-function posterGizi(r,A,cats){
-  const [c,x]=newCanvas();posterBg(x,false);posterHeader(x,A);
-  x.fillStyle=PC.ink;fitFont(x,upDate(r.date),`700 $px ${FD}`,66,1000);x.fillText(upDate(r.date),140,360);
+function posterGizi(r,A,cats,theme){
+  const [c,x]=newCanvas();posterBg(x,theme);posterHeader(x,A,theme);
+  x.fillStyle=theme==='blue'?'#FFFFFF':PC.ink;fitFont(x,upDate(r.date),`700 $px ${FD}`,66,1000);x.fillText(upDate(r.date),140,360);
   photoFrame(x,A.fotoKiri,470,720,610,470,-4);photoFrame(x,A.fotoKanan,1125,760,640,490,3);
   const MX=60,MY=1110,MW=370,MH=600;posterCard(x,MX,MY,MW,MH,'l');
   x.fillStyle=PC.ink;x.font=`700 100px ${FD}`;x.fillText('Menu',MX+40,MY+125);
@@ -1159,7 +1320,8 @@ async function genPosters(){
     const r=S.report;const ids=posterFotoIds(r);const li=async d=>{try{return d?await loadImg(d):null}catch(e){return null}};
     const P=S.settings.poster||{};
     const A={nama:P.nama,handle:P.handle,logoKiri:await li(S.assets.logoKiri?.data),logoKanan:await li(S.assets.logoKanan?.data),maskot:await li(S.assets.maskot?.data),fotoKiri:await li(S.photos.get(ids[0])?.data),fotoKanan:await li(S.photos.get(ids[1])?.data)};
-    const defs=[['Menu-MBG','Menu MBG Hari Ini',()=>posterMenu(r,A)],['Gizi-Balita-Bumil-Busui','Info Gizi Balita & Bumil Busui',()=>posterGizi(r,A,[['balita','Balita'],['bumil','Bumil Busui']])],['Gizi-Porsi-Kecil-Besar','Info Gizi Porsi Kecil & Besar',()=>posterGizi(r,A,[['kecil','Porsi Kecil'],['besar','Porsi Besar']])]];
+    const theme=['black','blue','green'].includes(P.tema)?P.tema:'black';
+    const defs=[['Menu-MBG','Menu MBG Hari Ini',()=>posterMenu(r,A,theme)],['Gizi-Balita-Bumil-Busui','Info Gizi Balita & Bumil Busui',()=>posterGizi(r,A,[['balita','Balita'],['bumil','Bumil Busui']],theme)],['Gizi-Porsi-Kecil-Besar','Info Gizi Porsi Kecil & Besar',()=>posterGizi(r,A,[['kecil','Porsi Kecil'],['besar','Porsi Besar']],theme)]];
     PG.items.forEach(it=>URL.revokeObjectURL(it.url));PG.items=[];
     for(const [slug,title,fn] of defs){const cv=fn();const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',0.92));PG.items.push({name:`Poster-${slug}-${r.date}.jpg`,title,blob,url:URL.createObjectURL(blob)})}
     if(S.date!==r.date)return;
@@ -1175,6 +1337,7 @@ function renderPosterPanel(){
     <ul class="chk">${chk(has(r.menu),'Menu hari ini')}${chk(gN===20,`Gramasi Balita, Bumil Busui, Porsi Kecil, Porsi Besar (${gN}/20 nilai)`)}${chk(pmN>0,`Tabel PM (${pmN} baris)`)}${chk(fk[0]&&fk[1],`Foto ompreng (${(fk[0]?1:0)+(fk[1]?1:0)}/2)`)}${chk(S.assets.logoKiri||S.assets.logoKanan,'Logo poster (atur di Pengaturan)')}</ul>
     <p class="muted small" style="margin:0">Poster dibuat dari isian tab Harian: menu (Header), tabel PM (Distribusi) dan nilai gizi (Gramasi). Ubah datanya di sana, poster ikut berubah.</p>
     <div class="row wrap-row"><button type="button" class="btn-ghost sm" data-act="tab" data-tab="harian">Buka laporan harian</button><button type="button" class="btn-ghost sm" data-act="tab" data-tab="pengaturan">Atur logo &amp; akun</button></div></div>
+  <div class="card stack"><div class="sub-h">Background poster</div><label class="fld"><span>Pilih background (format poster tetap sama)</span><select data-set="poster.tema"><option value="black" ${(S.settings.poster?.tema||'black')==='black'?'selected':''} >Abu-abu elegan · Ornamen putih</option><option value="blue" ${S.settings.poster?.tema==='blue'?'selected':''} >Hitam · Oranye modern</option><option value="green" ${S.settings.poster?.tema==='green'?'selected':''} >Kuning pastel · Toska</option></select></label><p class="muted small" style="margin:0">Pilih salah satu dari 3 background sesuai referensi. Tata letak, ukuran, foto, logo, menu, tabel, dan informasi gizi tetap sama.</p></div>
   <div class="card stack"><div class="sub-h">Foto ompreng di poster gizi</div><p class="muted small" style="margin:0">Foto tanpa cap waktu. Bila kosong, dipakai foto info menu porsi kecil dan porsi besar dari bagian Gramasi.</p>
     <div class="grid2"><div class="stack sm"><b class="small">Kiri · porsi kecil</b>${slot('posterFoto.kiri.foto',{poster:true})}</div><div class="stack sm"><b class="small">Kanan · porsi besar</b>${slot('posterFoto.kanan.foto',{poster:true})}</div></div></div>
   <div class="card stack"><div class="row wrap-row" style="justify-content:space-between"><div class="sub-h">Hasil poster</div><span class="muted small" id="pgStatus"></span></div>
@@ -1197,18 +1360,90 @@ async function showTab(t){
 }
 window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS.includes(t)&&t!==S.tab)showTab(t)});
 
+/* ====== Sinkronisasi tim ====== */
+function berkalaPhotoBlob(dataUrl){const parts=dataUrl.split(",");const mime=(parts[0].match(/:(.*?);/)||[])[1]||"image/jpeg";const raw=atob(parts[1]||"");const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:mime})}
+function berkalaBlobDataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(blob)})}
+async function berkalaDownloadPhotos(report){
+ const auth=window.BERKALA_AUTH,client=auth?.client,team=auth?.profile?.team_id;if(!client||!team||!report)return;
+ const {data:rows,error}=await client.from("production_photos").select("id,storage_path,content_type,updated_at").eq("team_id",team).eq("report_date",report.date);if(error)throw error;
+ for(const row of rows||[]){if(await DB.get("photos",row.id))continue;const {data:blob,error:de}=await client.storage.from("berkala-private").download(row.storage_path);if(de)throw de;const rec={id:row.id,data:await berkalaBlobDataUrl(blob),w:0,h:0,date:report.date,createdAt:Date.parse(row.updated_at)||Date.now()};await DB.put("photos",rec);if(S.date===report.date)S.photos.set(row.id,rec)}
+}
+function reportTombstoneKey(date){return 'tombstone:'+date}
+async function removeCloudPhotos(date,client,team){
+ const {data:rows,error}=await client.from('production_photos').select('id,storage_path').eq('team_id',team).eq('report_date',date);if(error)throw error;
+ if(!rows?.length)return;
+ const paths=rows.map(x=>x.storage_path);const {error:storageError}=await client.storage.from('berkala-private').remove(paths);if(storageError)throw storageError;
+ const {error:metaError}=await client.from('production_photos').delete().eq('team_id',team).eq('report_date',date);if(metaError)throw metaError;
+}
+async function removeLocalReport(date,report){
+ const existing=report||await DB.get('reports',date);if(existing)await dropPhotos(photoIds(existing));
+ await DB.del('reports',date);
+ if(S.date===date){S.report=blankReport(date);S.photos=new Map();renderHarian();setSave('Laporan dihapus dari perangkat','ok')}
+}
+async function syncDeleteReport(tombstone){
+ const auth=window.BERKALA_AUTH,client=auth?.client,profile=auth?.profile,team=profile?.team_id;if(!navigator.onLine||!client||!team)return;
+ const date=tombstone.date,deletedAt=Number(tombstone.deletedAt||Date.now());
+ const {data:remote,error}=await client.from('production_reports').select('id,payload,updated_at,deleted_at').eq('team_id',team).eq('report_date',date).maybeSingle();if(error)throw error;
+ const remoteTime=Math.max(Number(remote?.payload?.updatedAt||0),Date.parse(remote?.updated_at)||0);
+ if(remote&&!remote.deleted_at&&remoteTime>deletedAt){await DB.put('reports',remote.payload);await DB.del('meta',reportTombstoneKey(date));await berkalaDownloadPhotos(remote.payload);return 'remote'}
+ if(remote?.deleted_at&&remoteTime>deletedAt){await DB.del('meta',reportTombstoneKey(date));await removeLocalReport(date);await removeCloudPhotos(date,client,team);return 'remote'}
+ const payload={date,deleted:true,updatedAt:deletedAt};
+ const {error:writeError}=await client.from('production_reports').upsert({team_id:team,report_date:date,payload,updated_by:profile.id,updated_at:new Date(deletedAt).toISOString(),deleted_at:new Date(deletedAt).toISOString()},{onConflict:'team_id,report_date'});if(writeError)throw writeError;
+ await removeCloudPhotos(date,client,team);await DB.del('meta',reportTombstoneKey(date));return 'deleted';
+}
+async function syncOneReport(report){
+ const auth=window.BERKALA_AUTH,client=auth?.client,profile=auth?.profile;if(!navigator.onLine||!client||!profile?.team_id||!report)return;
+ const team=profile.team_id,user=profile.id;
+ const {data:remote,error:readError}=await client.from('production_reports').select('id,payload,updated_at,deleted_at').eq('team_id',team).eq('report_date',report.date).maybeSingle();if(readError)throw readError;
+ const localTime=Number(report.updatedAt||0),remoteTime=Math.max(Number(remote?.payload?.updatedAt||0),Date.parse(remote?.updated_at)||0);
+ if(remote&&remoteTime>localTime){
+  if(remote.deleted_at){await removeLocalReport(report.date,report);await removeCloudPhotos(report.date,client,team);await DB.put('meta',{key:reportTombstoneKey(report.date),value:{date:report.date,deletedAt:remoteTime}})}
+  else{await DB.put('reports',remote.payload);await berkalaDownloadPhotos(remote.payload)}
+  return 'remote';
+ }
+ for(const id of photoIds(report)){const photo=await DB.get('photos',id);if(!photo?.data){const {data:existing,error:checkError}=await client.from('production_photos').select('id').eq('id',id).eq('team_id',team).maybeSingle();if(checkError)throw checkError;if(!existing)throw new Error('Foto '+id+' tidak ditemukan di perangkat maupun cloud; laporan belum disinkronkan.');continue}
+  const path=team+'/'+report.date+'/'+id+'.jpg';const blob=berkalaPhotoBlob(photo.data);const {error:upError}=await client.storage.from('berkala-private').upload(path,blob,{contentType:'image/jpeg',upsert:true});if(upError)throw upError;
+  const {error:metaError}=await client.from('production_photos').upsert({id,team_id:team,report_date:report.date,storage_path:path,content_type:'image/jpeg',updated_by:user,updated_at:new Date(report.updatedAt||Date.now()).toISOString()},{onConflict:'id'});if(metaError)throw metaError;
+ }
+ const {error:writeError}=await client.from('production_reports').upsert({team_id:team,report_date:report.date,payload:report,updated_by:user,updated_at:new Date(report.updatedAt||Date.now()).toISOString(),deleted_at:null},{onConflict:'team_id,report_date'});if(writeError)throw writeError;
+ await DB.del('meta',reportTombstoneKey(report.date));return 'local';
+}
+async function syncTeamData(){
+ const auth=window.BERKALA_AUTH,client=auth?.client,profile=auth?.profile,team=profile?.team_id;if(!navigator.onLine||!client||!team)return;
+ setSave('Memeriksa sinkronisasi…');
+ const metaRows=await DB.all('meta');const tombstones=metaRows.filter(x=>typeof x.key==='string'&&x.key.startsWith('tombstone:')).map(x=>x.value).filter(Boolean);
+ for(const tomb of tombstones)await syncDeleteReport(tomb);
+ const remoteRows=[];for(let offset=0;;offset+=500){const {data:page,error}=await client.from('production_reports').select('id,report_date,payload,updated_at,deleted_at').eq('team_id',team).order('report_date',{ascending:true}).range(offset,offset+499);if(error)throw error;remoteRows.push(...(page||[]));if(!page||page.length<500)break}
+ const localRows=await DB.all('reports'),localByDate=new Map(localRows.map(r=>[r.date,r]));
+ for(const row of remoteRows||[]){
+  const local=localByDate.get(row.report_date),rt=Math.max(Number(row.payload?.updatedAt||0),Date.parse(row.updated_at)||0),lt=Number(local?.updatedAt||0);
+  if(row.deleted_at){if(local&&lt>rt){await syncOneReport(local)}else{await removeLocalReport(row.report_date,local);await removeCloudPhotos(row.report_date,client,team);await DB.put('meta',{key:reportTombstoneKey(row.report_date),value:{date:row.report_date,deletedAt:rt}})}}
+  else if(!local||rt>lt){await DB.put('reports',row.payload);await DB.del('meta',reportTombstoneKey(row.report_date));await berkalaDownloadPhotos(row.payload)}
+  else if(local){await syncOneReport(local)}
+ }
+ const remoteDates=new Set((remoteRows||[]).map(r=>r.report_date));
+ for(const local of localRows){if(!remoteDates.has(local.date))await syncOneReport(local)}
+ if(S.report){const fresh=await DB.get('reports',S.date);if(fresh&&Number(fresh.updatedAt||0)>Number(S.report.updatedAt||0)){S.report=normalize(fresh);S.photos=new Map();for(const id of photoIds(S.report)){const p=await DB.get('photos',id);if(p)S.photos.set(id,p)}renderHarian()}}
+ setSave('Sinkronisasi selesai','ok');
+}
 /* ====== Mulai ====== */
 (async function init(){
-  await DB.init();
-  try{navigator.storage?.persist?.()}catch(e){}
-  try{const st=await DB.get('meta','settings');if(st&&st.value)S.settings=mergeDeep(defaultSettings(),st.value)}catch(e){}
-  $('#brandSppg').textContent=S.settings.kop.sppg;
-  try{const seeded=await DB.get('meta','seeded');if(!seeded){const ex=exampleReport();if(!(await DB.get('reports',ex.id)))await DB.put('reports',ex);await DB.put('meta',{key:'seeded',value:true})}}catch(e){}
-  await refreshPMNames();
-  buildHarianShell();await loadDate(todayKey());
-  if(DB.mem)toast('Penyimpanan browser tidak tersedia. Data hanya sementara — gunakan Backup sebelum menutup halaman.',8000);
-  const h=location.hash.slice(1);if(TABS.includes(h)&&h!=='harian')showTab(h);
-  getDownloads();loadAssets();
+  try{
+    const auth=await window.BERKALA_AUTH_READY;
+    if(!auth)return;
+    await DB.init('berkala-'+auth.projectKey+'-'+auth.team_id);
+    try{navigator.storage?.persist?.()}catch(e){}
+    try{const st=await DB.get('meta','settings');if(st&&st.value)S.settings=mergeDeep(defaultSettings(),st.value)}catch(e){}
+    $('#brandSppg').textContent=S.settings.kop.sppg;
+    await refreshPMNames();
+    buildHarianShell();await loadDate(todayKey());
+    if(DB.mem)toast('Penyimpanan browser tidak tersedia. Data hanya sementara — gunakan Backup sebelum menutup halaman.',8000);
+    const h=location.hash.slice(1);if(TABS.includes(h)&&h!=='harian')showTab(h);
+    getDownloads();loadAssets();
+    const runSync=()=>syncTeamData().catch(e=>{console.warn('BERKALA sync',e);setSave('Tersimpan lokal · sinkronisasi tertunda','')});
+    runSync();window.addEventListener('online',runSync);
+  }catch(err){console.error('BERKALA init',err);toast(err?.message||'Gagal menyiapkan aplikasi. Coba tutup dan buka kembali.',7000)}
+  finally{hideBerkalaLoading()}
 })();
 </script>
 
