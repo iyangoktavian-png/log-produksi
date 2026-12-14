@@ -28,10 +28,13 @@ public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int SAVE_PDF_REQUEST = 1002;
     private static final int CAMERA_CAPTURE_REQUEST = 1003;
+    private static final int SAVE_IMAGE_REQUEST = 1004;
     private WebView webView;
     private WebViewAssetLoader assetLoader;
     private ValueCallback<Uri[]> uploadMessage;
     private byte[] pendingPdfBytes;
+    private byte[] pendingImageBytes;
+    private String pendingImageName = "Poster-BERKALA.jpg";
     private String pendingPdfName = "Laporan-BERKALA.pdf";
     private Uri pendingCameraUri;
 
@@ -161,6 +164,29 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void saveImage(String base64, String fileName) {
+            try {
+                pendingImageBytes = Base64.decode(base64, Base64.DEFAULT);
+                if (pendingImageBytes == null || pendingImageBytes.length == 0) throw new IllegalArgumentException("Gambar kosong.");
+                pendingImageName = safeImageName(fileName);
+                runOnUiThread(() -> {
+                    Toast.makeText(MainActivity.this, "Membuka lokasi penyimpanan poster…", Toast.LENGTH_SHORT).show();
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("image/jpeg");
+                    intent.putExtra(Intent.EXTRA_TITLE, pendingImageName);
+                    try { startActivityForResult(intent, SAVE_IMAGE_REQUEST); }
+                    catch (ActivityNotFoundException | SecurityException e) {
+                        pendingImageBytes = null;
+                        Toast.makeText(MainActivity.this, "Jendela penyimpanan poster tidak dapat dibuka: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (IllegalArgumentException e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Data poster tidak valid.", Toast.LENGTH_LONG).show());
+            }
+        }
+
+        @JavascriptInterface
         public void sharePdf(String base64, String fileName) {
             try {
                 byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
@@ -170,6 +196,13 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "Data PDF tidak valid.", Toast.LENGTH_LONG).show());
             }
         }
+    }
+
+    private String safeImageName(String name) {
+        if (name == null || name.trim().isEmpty()) return "Poster-BERKALA.jpg";
+        String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (!safe.toLowerCase().endsWith(".jpg") && !safe.toLowerCase().endsWith(".jpeg")) safe += ".jpg";
+        return safe;
     }
 
     private String safePdfName(String name) {
@@ -222,7 +255,23 @@ public class MainActivity extends Activity {
             }
             return;
         }
-        if (requestCode == SAVE_PDF_REQUEST) {
+        if (requestCode == SAVE_IMAGE_REQUEST) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingImageBytes != null) {
+                try (OutputStream output = getContentResolver().openOutputStream(data.getData())) {
+                    if (output == null) throw new Exception("Lokasi penyimpanan tidak tersedia.");
+                    output.write(pendingImageBytes);
+                    output.flush();
+                    Toast.makeText(this, "Poster berhasil disimpan.", Toast.LENGTH_LONG).show();
+                } catch (Exception e) {
+                    Toast.makeText(this, "Gagal menyimpan poster: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            } else if (resultCode == RESULT_CANCELED) {
+                Toast.makeText(this, "Penyimpanan poster dibatalkan.", Toast.LENGTH_SHORT).show();
+            }
+            pendingImageBytes = null;
+            return;
+        }
+        if (requestCode == SAVE_PDF_REQUEST)
             if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingPdfBytes != null) {
                 try (OutputStream output = getContentResolver().openOutputStream(data.getData())) {
                     if (output == null) throw new Exception("Lokasi penyimpanan tidak tersedia.");
