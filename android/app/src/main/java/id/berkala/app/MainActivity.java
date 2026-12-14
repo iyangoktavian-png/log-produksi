@@ -271,7 +271,7 @@ public class MainActivity extends Activity {
             pendingImageBytes = null;
             return;
         }
-        if (requestCode == SAVE_PDF_REQUEST)
+        if (requestCode == SAVE_PDF_REQUEST) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingPdfBytes != null) {
                 try (OutputStream output = getContentResolver().openOutputStream(data.getData())) {
                     if (output == null) throw new Exception("Lokasi penyimpanan tidak tersedia.");
