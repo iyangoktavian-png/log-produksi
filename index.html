@@ -1043,7 +1043,7 @@ async function saveFile(name,data){
       const encoded=await blobToBase64(blob);
       if(!encoded)throw new Error('PDF gagal disiapkan untuk disimpan.');
       bridge.savePdf(encoded,name);
-      toast('Pilih folder dan tekan Simpan pada jendela Android.');
+      toast('Membuka jendela simpan PDF Android…');
       return;
     }
     if(/appassets\.androidplatform\.net/i.test(location.hostname)){
