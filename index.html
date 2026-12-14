@@ -8,8 +8,15 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+<style>
+#berkala-loading{position:fixed;inset:0;z-index:100000;background:#f1f5f2;display:grid;place-items:center;color:#1d6a48;font:600 14px system-ui,sans-serif}
+#berkala-loading .load-card{display:flex;flex-direction:column;align-items:center;gap:14px}
+#berkala-loading .spinner{width:42px;height:42px;border:4px solid #d8e6dc;border-top-color:#1d6a48;border-radius:50%;animation:berkala-spin .8s linear infinite}
+@keyframes berkala-spin{to{transform:rotate(360deg)}}
+</style>
 </head>
 <body>
+<div id="berkala-loading" role="status" aria-live="polite"><div class="load-card"><div class="spinner"></div><span>Menyiapkan BERKALA…</span></div></div>
 <style>
 #berkala-auth{position:fixed;inset:0;z-index:99999;background:#f1f5f2;color:#14231b;display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif}
 #berkala-auth .auth-card{width:min(100%,460px);background:#fff;border:1px solid #d2ddd6;border-radius:20px;padding:22px;box-shadow:0 18px 50px #14231b18}
@@ -337,6 +344,8 @@ window.BERKALA_AUTH_READY = new Promise(resolve => {
 </script>
 <script>
 'use strict';
+function hideBerkalaLoading(){const el=document.getElementById('berkala-loading');if(el){el.style.opacity='0';el.style.transition='opacity .2s';setTimeout(()=>el.remove(),220)}}
+
 /* ====== Konstanta ====== */
 const SATUAN=['kg','kwintal','ton','gram','pcs','btng','ikat','tabung','liter','karung','pack','krat','ekor','butir','sisir','porsi'];
 const PMCOLS=[['besar','Por Besar'],['kecil','Por Kecil'],['balita','Balita'],['bumil','Bumil'],['busui','Busui']];
@@ -1017,16 +1026,33 @@ async function previewPDF(res){
 /* ====== Unduh & bagikan ====== */
 let dlP=null;
 function getDownloads(){if(!window.claude||typeof window.claude.use!=='function')return Promise.resolve(null);if(!dlP)dlP=Promise.race([Promise.resolve(window.claude.use('downloads')).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),5000))]);return dlP}
+async function blobToBase64(blob){
+  const bytes=new Uint8Array(await blob.arrayBuffer());let binary='';
+  const chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+  return btoa(binary);
+}
 async function saveFile(name,data){
+  const blob=data instanceof Blob?data:new Blob([data]);
+  if(/\\.pdf$/i.test(name)&&window.BerkalaAndroid?.savePdf){
+    const encoded=await blobToBase64(blob);
+    window.BerkalaAndroid.savePdf(encoded,name);
+    return;
+  }
   const dl=await getDownloads();
   if(dl){try{await dl.save({filename:name,data});toast('File disimpan: '+name);return}catch(e){
     const c=e&&e.code;if(c==='declined'){toast('Penyimpanan dibatalkan');return}if(c==='rate_limited'){toast('Tunggu sebentar lalu coba lagi');return}
     if(c==='host_unavailable'){toast('Aplikasi ini tidak bisa menyimpan file. Buka halaman di browser atau komputer.',6000);return}}}
-  const blob=data instanceof Blob?data:new Blob([data]);const url=URL.createObjectURL(blob);
+  const url=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   toast('Mengunduh '+name);
 }
 async function sharePDF(r){
+  if(window.BerkalaAndroid?.sharePdf){
+    const encoded=await blobToBase64(r.blob);
+    window.BerkalaAndroid.sharePdf(encoded,r.name);
+    return;
+  }
   try{const file=new File([r.blob],r.name,{type:'application/pdf'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:r.name});return}}
   catch(e){if(e&&e.name==='AbortError')return}
@@ -1399,19 +1425,22 @@ async function syncTeamData(){
 }
 /* ====== Mulai ====== */
 (async function init(){
-  const auth=await window.BERKALA_AUTH_READY;
-  if(!auth)return;
-  await DB.init('berkala-'+auth.projectKey+'-'+auth.team_id);
-  try{navigator.storage?.persist?.()}catch(e){}
-  try{const st=await DB.get('meta','settings');if(st&&st.value)S.settings=mergeDeep(defaultSettings(),st.value)}catch(e){}
-  $('#brandSppg').textContent=S.settings.kop.sppg;
-  await refreshPMNames();
-  buildHarianShell();await loadDate(todayKey());
-  if(DB.mem)toast('Penyimpanan browser tidak tersedia. Data hanya sementara — gunakan Backup sebelum menutup halaman.',8000);
-  const h=location.hash.slice(1);if(TABS.includes(h)&&h!=='harian')showTab(h);
-  getDownloads();loadAssets();
-  const runSync=()=>syncTeamData().catch(e=>{console.warn('BERKALA sync',e);setSave('Tersimpan lokal · sinkronisasi tertunda','')});
-  runSync();window.addEventListener('online',runSync);
+  try{
+    const auth=await window.BERKALA_AUTH_READY;
+    if(!auth)return;
+    await DB.init('berkala-'+auth.projectKey+'-'+auth.team_id);
+    try{navigator.storage?.persist?.()}catch(e){}
+    try{const st=await DB.get('meta','settings');if(st&&st.value)S.settings=mergeDeep(defaultSettings(),st.value)}catch(e){}
+    $('#brandSppg').textContent=S.settings.kop.sppg;
+    await refreshPMNames();
+    buildHarianShell();await loadDate(todayKey());
+    if(DB.mem)toast('Penyimpanan browser tidak tersedia. Data hanya sementara — gunakan Backup sebelum menutup halaman.',8000);
+    const h=location.hash.slice(1);if(TABS.includes(h)&&h!=='harian')showTab(h);
+    getDownloads();loadAssets();
+    const runSync=()=>syncTeamData().catch(e=>{console.warn('BERKALA sync',e);setSave('Tersimpan lokal · sinkronisasi tertunda','')});
+    runSync();window.addEventListener('online',runSync);
+  }catch(err){console.error('BERKALA init',err);toast(err?.message||'Gagal menyiapkan aplikasi. Coba tutup dan buka kembali.',7000)}
+  finally{hideBerkalaLoading()}
 })();
 </script>
 
