@@ -8,15 +8,9 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
-<style>
-#berkala-loading{position:fixed;inset:0;z-index:100000;background:#f1f5f2;display:grid;place-items:center;color:#1d6a48;font:600 14px system-ui,sans-serif}
-#berkala-loading .load-card{display:flex;flex-direction:column;align-items:center;gap:14px}
-#berkala-loading .spinner{width:42px;height:42px;border:4px solid #d8e6dc;border-top-color:#1d6a48;border-radius:50%;animation:berkala-spin .8s linear infinite}
-@keyframes berkala-spin{to{transform:rotate(360deg)}}
-</style>
 </head>
 <body>
-<div id="berkala-loading" role="status" aria-live="polite"><div class="load-card"><div class="spinner"></div><span>Menyiapkan BERKALA…</span></div></div>
+
 <style>
 #berkala-auth{position:fixed;inset:0;z-index:99999;background:#f1f5f2;color:#14231b;display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif}
 #berkala-auth .auth-card{width:min(100%,460px);background:#fff;border:1px solid #d2ddd6;border-radius:20px;padding:22px;box-shadow:0 18px 50px #14231b18}
@@ -344,8 +338,6 @@ window.BERKALA_AUTH_READY = new Promise(resolve => {
 </script>
 <script>
 'use strict';
-function hideBerkalaLoading(){const el=document.getElementById('berkala-loading');if(el){el.style.opacity='0';el.style.transition='opacity .2s';setTimeout(()=>el.remove(),220)}}
-
 /* ====== Konstanta ====== */
 const SATUAN=['kg','kwintal','ton','gram','pcs','btng','ikat','tabung','liter','karung','pack','krat','ekor','butir','sisir','porsi'];
 const PMCOLS=[['besar','Por Besar'],['kecil','Por Kecil'],['balita','Balita'],['bumil','Bumil'],['busui','Busui']];
