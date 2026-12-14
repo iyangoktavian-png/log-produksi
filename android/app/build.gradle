@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.15.0'
 }
 
 def releaseStorePath = System.getenv("BERKALA_KEYSTORE_PATH")
@@ -16,8 +17,8 @@ android {
         applicationId 'id.berkala.app'
         minSdk 23
         targetSdk 35
-        versionCode 2
-        versionName '1.1.0'
+        versionCode 3
+        versionName '1.2.0'
     }
 
     signingConfigs {
