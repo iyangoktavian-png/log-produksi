@@ -40,7 +40,7 @@ def make_icon(size):
         star.append((cx+math.cos(a)*r, size*.535+math.sin(a)*r))
     d.polygon(star, fill=GOLD)
     # BERKALA wordmark is the dominant readable feature at launcher size.
-    f=font("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", max(9,int(size*.205)))
+    f=font("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", max(9,int(size*.16)))
     label="BERKALA"
     box=d.textbbox((0,0),label,font=f,stroke_width=max(1,int(size*.012)))
     tw=box[2]-box[0]; th=box[3]-box[1]
